@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.2 — 2026-12-16
+
+- アプリアイコンを追加（角丸カードに「gh」＋上向き矢印バッジ）。
+  `tools/make_icon.py` で再生成可能（`final b icon.jpg`）
+- 本体表示の作者名を「Muse feat.Garnet」に変更
+
 ## v1.0.1 — 2026-12-16
 
 - 英語UIを追加。ホーム画面の「言語設定」で日本語 / English を

@@ -163,7 +163,7 @@ cd tests && cc -I../source -o host_test host_test.c && ./host_test
 
 ## 履歴
 
-v1.0.0が最初の公開版です（最新はv1.0.1）。それまでの開発ビルド（2026-12-15〜16）は
+v1.0.0が最初の公開版です（最新はv1.0.2）。それまでの開発ビルド（2026-12-15〜16）は
 beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 ## クレジット
