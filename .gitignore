@@ -1,0 +1,17 @@
+# Build artifacts (the release .nro is attached to GitHub releases,
+# not committed)
+build/
+*.elf
+*.nacp
+*.map
+*.lst
+gh-updater.nro
+nx2-flow-updater.*
+
+# Local toolchain copy, if you keep one next to the Makefile
+toolchain/
+
+# Host test binary
+tests/host_test
+
+.DS_Store
