@@ -774,6 +774,14 @@ int main(void) {
                   "# gh-updater: font=bizudp\n"
                   "# gh-updater: font=bogus\n") == 0);
         CHECK(parse_font_setting("# gh-updater: font= bizudp \n") == 2);
+        CHECK(parse_lang_setting("") == -1);
+        CHECK(parse_lang_setting("# gh-updater: lang=ja\n") == 0);
+        CHECK(parse_lang_setting("# gh-updater: lang=en\n") == 1);
+        CHECK(parse_lang_setting("# gh-updater: lang=EN\n") == 1);
+        CHECK(parse_lang_setting("# gh-updater: lang= english \n") == 1);
+        CHECK(parse_lang_setting("# gh-updater: lang=bogus\n") == -1);
+        CHECK(parse_lang_setting("# gh-updater: lang=en\n"
+                                 "# gh-updater: lang=ja\n") == 0);
 
         // Version comparison across the public 1.0.0 boundary:
         // future tags must sort above the installed 1.0.0.

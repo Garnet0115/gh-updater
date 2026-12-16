@@ -15,7 +15,7 @@ them to the SD card, with backup and rollback.*
 - 起動するとGitHubブラウザのホーム画面が開きます。
   キーワード検索・URL直接入力・ブックマークから、そのまま
   更新候補に追加できます
-- グラフィカルUI（日本語表示、十字キー/スティック/タッチ対応）。
+- グラフィカルUI（日本語 / English表示、十字キー/スティック/タッチ対応）。
   フレームバッファが使えない環境ではテキストUIにフォールバック
 - 安定版 / プレリリース（β・α）のチャンネル切替（Xボタン）
 - 全ツールの更新チェック（Xボタン、インストールはしない）
@@ -28,6 +28,15 @@ them to the SD card, with backup and rollback.*
   です（nx2-flow / S2-Loader / SeedSwap）。brewstoreにあるものは
   そちらで入れてください。検索・URLから自分で追加する分には
   制限はありません
+
+## 言語設定
+
+ホーム画面の「言語設定」から日本語 / English を選べます。
+上下でその場でプレビューされ、Aで決定、Bで元に戻ります。
+選択は `tools.txt` の `# gh-updater: lang=<ja|en>` 行に記録され、
+次回起動時にも反映されます。lang行が無い場合は本体の言語で
+決まります（日本語の本体なら日本語、それ以外は英語）。
+明示した設定が常に優先されます。
 
 ## 入れ方
 
@@ -172,3 +181,51 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 GPL-3.0-or-later（[LICENSE](LICENSE)）。変更したい場合は
 リポジトリ公開前に差し替えてください。
+
+## English
+
+gh-updater is a generic GitHub release updater that runs on the
+Switch 2 itself (kaiHEN homebrew). It downloads release assets
+over HTTPS and installs them to the SD card, with backup and
+rollback. No PC or SD-card swapping needed.
+
+Features:
+
+- Opens on a GitHub browser home screen: keyword search, direct
+  URL entry, and bookmarks, all feeding the update-candidate list
+- Graphical UI in Japanese or English (D-pad / stick / touch),
+  with a text-UI fallback if the framebuffer is unavailable
+- Stable / prerelease channel toggle (X), check-all (X)
+- Self-update from this repository's releases
+- Font selection: Noto Sans CJK JP / M PLUS 1p / BIZ UDPGothic /
+  Zen Maru Gothic (all OFL), plus your own custom font file
+- Built-in presets only cover tools that are NOT installable via
+  brewstore (nx2-flow / S2-Loader / SeedSwap); anything you add
+  yourself via search/URL is unrestricted
+
+Install:
+
+1. Download `gh-updater.nro` from the releases and copy it to
+   `/switch/` on the SD card
+2. Start kaiHEN and open gh-updater from hbmenu
+3. On first run, `/switch/gh-updater/tools.txt` is created
+
+Before connecting the console to Wi-Fi, set 90DNS (primary
+`163.172.141.219`, secondary `207.246.121.77` for Asia/Oceania;
+disable IPv6 or set both IPv6 DNS fields to `::`).
+
+Language: pick Japanese or English from "Language" on the home
+screen (live preview, A to confirm). The choice is stored as
+`# gh-updater: lang=<ja|en>` in tools.txt. With no lang line, the
+console language decides (Japanese console = Japanese, otherwise
+English); an explicit setting always wins.
+
+Font: pick from "Font settings" on the home screen. Bundled fonts
+are OFL-licensed (licenses in `tools/licenses/`). For a custom
+font, place your own file at
+`sdmc:/switch/gh-updater/font.ttf` (`.otf` / `.ttc` also work;
+first face for TTC) and select "Custom" — glyphs are rendered at
+runtime. Commercial fonts (e.g. Hiragino, Meiryo UI) are not
+bundled; supply your own copy for personal use. Text is baked at
+exactly the sizes the UI draws (26/30/34/38/44/48 px), so there
+is no scaling blur.

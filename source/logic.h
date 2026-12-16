@@ -814,6 +814,46 @@ static int parse_font_setting(const char* text) {
     return index;
 }
 
+// -------------------------------------------------------- UI language
+//
+// Japanese / English UI toggle. Persists as one setting line in
+// tools.txt, last such line wins:
+//
+//   # gh-updater: lang=en
+//
+// Returns 0 (Japanese) or 1 (English) for an explicit setting, or
+// -1 when unset/invalid, in which case main.c auto-detects the
+// console language (Japanese console -> Japanese, else English).
+
+#define LANG_MARKER "# gh-updater: lang="
+
+static int parse_lang_setting(const char* text) {
+    const char* scan = text;
+    const char* hit;
+    int lang = -1;
+    while ((hit = strstr(scan, LANG_MARKER)) != NULL) {
+        const char* value = hit + strlen(LANG_MARKER);
+        char line[64];
+        size_t li = 0;
+        while (value[li] && value[li] != '\n' && li + 1 < sizeof(line)) {
+            line[li] = value[li];
+            li++;
+        }
+        line[li] = '\0';
+        trim(line);
+        if (strcasecmp(line, "ja") == 0 ||
+            strcasecmp(line, "japanese") == 0)
+            lang = 0;
+        else if (strcasecmp(line, "en") == 0 ||
+                 strcasecmp(line, "english") == 0)
+            lang = 1;
+        else
+            lang = -1;
+        scan = value;
+    }
+    return lang;
+}
+
 // ------------------------------------------- GitHub URL/search/bookmarks
 //
 // Pure helpers for registering tools from a pasted GitHub URL, a
