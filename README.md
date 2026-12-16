@@ -8,8 +8,6 @@ PCもSDカードの抜き差しも不要です。
 (kaiHEN homebrew). Downloads release assets over HTTPS and installs
 them to the SD card, with backup and rollback.*
 
-<!-- スクリーンショットはここに貼ってください（ホーム画面 / 更新候補一覧 / ツール詳細） -->
-
 ## 特徴
 
 - 起動するとGitHubブラウザのホーム画面が開きます。
@@ -179,8 +177,7 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 ## ライセンス
 
-GPL-3.0-or-later（[LICENSE](LICENSE)）。変更したい場合は
-リポジトリ公開前に差し替えてください。
+GPL-3.0-or-later（[LICENSE](LICENSE)）。
 
 ## English
 
