@@ -132,11 +132,14 @@ int main(void) {
     CHECK(strcmp(tools[1].state_tag, "v0.1") == 0);
     CHECK(strcmp(tools[0].state_tag, "v0.8.2") == 0);
 
-    // Built-in presets (v2.1.1): nx2-flow, S2-Loader, SeedSwap only.
-    // RetroArch and SW2 NRO Forwarder were removed because both are
-    // installable via brewstore; presets are brewstore-missing only.
+    // Built-in presets: nx2-flow, S2-Loader, SeedSwap, HEN Switcher
+    // (HEN Switcher added in v1.0.3). RetroArch and SW2 NRO Forwarder
+    // were removed because both are installable via brewstore;
+    // presets are brewstore-missing only (HEN Switcher is not in
+    // brewstore).
     static const char* PRESETS =
-        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap\n"
+        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap,"
+        "hen-switcher\n"
         "[tool]\n"
         "name=nx2-flow\n"
         "repo=Olmectron/nx2-flow\n"
@@ -159,10 +162,18 @@ int main(void) {
         "asset=seedswap.nro\n"
         "type=nro\n"
         "target=switch/seedswap.nro\n"
+        "channel=stable\n"
+        "\n"
+        "[tool]\n"
+        "name=HEN Switcher\n"
+        "repo=Garnet0115/hen-switcher\n"
+        "asset=hen-switcher.nro\n"
+        "type=nro\n"
+        "target=switch/hen-switcher/hen-switcher.nro\n"
         "channel=stable\n";
     Tool presets[MAX_TOOLS];
     int preset_count = parse_config(PRESETS, presets, MAX_TOOLS, NULL);
-    CHECK(preset_count == 3);
+    CHECK(preset_count == 4);
     CHECK(strcmp(presets[0].id, "nx2-flow") == 0);
     CHECK(strcmp(presets[1].id, "s2-loader") == 0);
     CHECK(strcmp(presets[2].id, "seedswap") == 0);
@@ -171,24 +182,39 @@ int main(void) {
     CHECK(strcmp(presets[2].version_file, "switch/seedswap.nro") == 0);
     CHECK(presets[2].backup_count == 1); // default = target
     CHECK(asset_constructible(presets[2].asset));
+    CHECK(strcmp(presets[3].id, "hen-switcher") == 0);
+    CHECK(strcmp(presets[3].name, "HEN Switcher") == 0);
+    CHECK(strcmp(presets[3].repo, "Garnet0115/hen-switcher") == 0);
+    CHECK(strcmp(presets[3].asset, "hen-switcher.nro") == 0);
+    CHECK(!presets[3].is_zip && !presets[3].channel_pre);
+    CHECK(strcmp(presets[3].target,
+                 "switch/hen-switcher/hen-switcher.nro") == 0);
+    CHECK(strcmp(presets[3].version_file,
+                 "switch/hen-switcher/hen-switcher.nro") == 0);
+    CHECK(presets[3].backup_count == 1); // default = target
+    CHECK(strcmp(presets[3].backup[0],
+                 "switch/hen-switcher/hen-switcher.nro") == 0);
+    CHECK(asset_constructible(presets[3].asset));
 
     // Merge into a v2.0-era config (nx2-flow, S2-Loader and a RetroArch
-    // entry, no marker): only SeedSwap is appended; the RetroArch entry
-    // is a plain user entry now and is left alone. The three current
-    // presets are recorded.
+    // entry, no marker): SeedSwap and HEN Switcher are appended; the
+    // RetroArch entry is a plain user entry now and is left alone.
+    // All four current presets are recorded.
     int add_idx[MAX_TOOLS];
     char record_ids[MAX_TOOLS][64];
     int record_count = 0;
     int adds = plan_preset_merge(CONFIG, presets, preset_count,
                                  tools, n, add_idx, MAX_TOOLS,
                                  record_ids, &record_count, MAX_TOOLS);
-    CHECK(adds == 1);
+    CHECK(adds == 2);
     CHECK(strcmp(presets[add_idx[0]].id, "seedswap") == 0);
-    CHECK(record_count == 3);
+    CHECK(strcmp(presets[add_idx[1]].id, "hen-switcher") == 0);
+    CHECK(record_count == 4);
 
     // Legacy v2.1.0 config: marker lists the removed presets too, and
-    // their entries are still present. Nothing is added or recorded,
-    // and the legacy entries still parse (never auto-deleted).
+    // their entries are still present. Only the newer HEN Switcher
+    // preset (not in the marker, no entry) is appended and recorded;
+    // the legacy entries still parse (never auto-deleted).
     static const char* LEGACY =
         "# gh-updater: presets-offered=nx2-flow,s2-loader,retroarch,"
         "seedswap,sw2-nro-forwarder\n"
@@ -235,17 +261,21 @@ int main(void) {
     adds = plan_preset_merge(LEGACY, presets, preset_count,
                              legacy_tools, legacy_n, add_idx, MAX_TOOLS,
                              record_ids, &record_count, MAX_TOOLS);
-    CHECK(adds == 0 && record_count == 0);
+    CHECK(adds == 1 && record_count == 1);
+    CHECK(strcmp(presets[add_idx[0]].id, "hen-switcher") == 0);
+    CHECK(strcmp(record_ids[0], "hen-switcher") == 0);
 
-    // Legacy marker but the user deleted every entry: current presets
-    // stay deleted (marker), removed presets are not re-added either.
+    // Legacy marker but the user deleted every entry: the presets in
+    // the marker stay deleted and removed presets are not re-added;
+    // only HEN Switcher (not yet offered) is appended.
     static const char* LEGACY_MARKER_ONLY =
         "# gh-updater: presets-offered=nx2-flow,s2-loader,retroarch,"
         "seedswap,sw2-nro-forwarder\n";
     adds = plan_preset_merge(LEGACY_MARKER_ONLY, presets, preset_count,
                              legacy_tools, 0, add_idx, MAX_TOOLS,
                              record_ids, &record_count, MAX_TOOLS);
-    CHECK(adds == 0 && record_count == 0);
+    CHECK(adds == 1 && record_count == 1);
+    CHECK(strcmp(presets[add_idx[0]].id, "hen-switcher") == 0);
 
     // A manually added SeedSwap entry (different name, same repo) is
     // not duplicated; it is only recorded so deletion later sticks.
@@ -262,8 +292,148 @@ int main(void) {
     adds = plan_preset_merge(MANUAL, presets, preset_count,
                              manual_tools, manual_n, add_idx, MAX_TOOLS,
                              record_ids, &record_count, MAX_TOOLS);
-    CHECK(adds == 2); // nx2-flow and S2-Loader
-    CHECK(record_count == 3);
+    CHECK(adds == 3); // nx2-flow, S2-Loader and HEN Switcher
+    CHECK(record_count == 4);
+
+    // v1.0.2-era config (the three old presets, marker without
+    // hen-switcher): only HEN Switcher is appended, exactly once.
+    // After the merge the marker records it, so the next launch
+    // plans nothing; deleting its entry afterwards does not revive
+    // it (marker still lists it).
+    static const char* V102 =
+        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap\n"
+        "[tool]\n"
+        "name=nx2-flow\n"
+        "repo=Olmectron/nx2-flow\n"
+        "asset=nx2-flow-{version}.zip\n"
+        "type=zip\n"
+        "allow=switch/nx2-flow/,nx2-flow/\n"
+        "version_file=switch/nx2-flow/nx2-flow.nro\n"
+        "\n"
+        "[tool]\n"
+        "name=S2-Loader\n"
+        "repo=flex36ty/S2-Loader\n"
+        "asset=s2loader.nro\n"
+        "type=nro\n"
+        "target=switch/s2loader.nro\n"
+        "channel=prerelease\n"
+        "\n"
+        "[tool]\n"
+        "name=SeedSwap\n"
+        "repo=Hinoaaaaaf212/SeedSwap\n"
+        "asset=seedswap.nro\n"
+        "type=nro\n"
+        "target=switch/seedswap.nro\n"
+        "channel=stable\n";
+    Tool v102_tools[MAX_TOOLS];
+    int v102_n = parse_config(V102, v102_tools, MAX_TOOLS, NULL);
+    CHECK(v102_n == 3);
+    adds = plan_preset_merge(V102, presets, preset_count,
+                             v102_tools, v102_n, add_idx, MAX_TOOLS,
+                             record_ids, &record_count, MAX_TOOLS);
+    CHECK(adds == 1 && record_count == 1);
+    CHECK(strcmp(presets[add_idx[0]].id, "hen-switcher") == 0);
+    CHECK(strcmp(record_ids[0], "hen-switcher") == 0);
+
+    // Post-merge state: HEN Switcher entry present and recorded.
+    // Nothing is appended or recorded again (offered exactly once).
+    static const char* V103 =
+        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap\n"
+        "# gh-updater: presets-offered=hen-switcher\n"
+        "[tool]\n"
+        "name=nx2-flow\n"
+        "repo=Olmectron/nx2-flow\n"
+        "asset=nx2-flow-{version}.zip\n"
+        "type=zip\n"
+        "allow=switch/nx2-flow/,nx2-flow/\n"
+        "version_file=switch/nx2-flow/nx2-flow.nro\n"
+        "\n"
+        "[tool]\n"
+        "name=S2-Loader\n"
+        "repo=flex36ty/S2-Loader\n"
+        "asset=s2loader.nro\n"
+        "type=nro\n"
+        "target=switch/s2loader.nro\n"
+        "channel=prerelease\n"
+        "\n"
+        "[tool]\n"
+        "name=SeedSwap\n"
+        "repo=Hinoaaaaaf212/SeedSwap\n"
+        "asset=seedswap.nro\n"
+        "type=nro\n"
+        "target=switch/seedswap.nro\n"
+        "channel=stable\n"
+        "\n"
+        "[tool]\n"
+        "name=HEN Switcher\n"
+        "repo=Garnet0115/hen-switcher\n"
+        "asset=hen-switcher.nro\n"
+        "type=nro\n"
+        "target=switch/hen-switcher/hen-switcher.nro\n"
+        "channel=stable\n";
+    Tool v103_tools[MAX_TOOLS];
+    int v103_n = parse_config(V103, v103_tools, MAX_TOOLS, NULL);
+    CHECK(v103_n == 4);
+    adds = plan_preset_merge(V103, presets, preset_count,
+                             v103_tools, v103_n, add_idx, MAX_TOOLS,
+                             record_ids, &record_count, MAX_TOOLS);
+    CHECK(adds == 0 && record_count == 0);
+
+    // Deleted HEN Switcher (recorded in the marker, entry removed):
+    // never resurrected.
+    static const char* HEN_DELETED =
+        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap,"
+        "hen-switcher\n"
+        "[tool]\n"
+        "name=nx2-flow\n"
+        "repo=Olmectron/nx2-flow\n"
+        "asset=nx2-flow-{version}.zip\n"
+        "type=zip\n"
+        "allow=switch/nx2-flow/,nx2-flow/\n"
+        "version_file=switch/nx2-flow/nx2-flow.nro\n";
+    Tool hen_deleted_tools[MAX_TOOLS];
+    int hen_deleted_n = parse_config(HEN_DELETED, hen_deleted_tools,
+                                     MAX_TOOLS, NULL);
+    CHECK(hen_deleted_n == 1);
+    adds = plan_preset_merge(HEN_DELETED, presets, preset_count,
+                             hen_deleted_tools, hen_deleted_n,
+                             add_idx, MAX_TOOLS,
+                             record_ids, &record_count, MAX_TOOLS);
+    CHECK(adds == 0 && record_count == 0);
+
+    // A manually added HEN Switcher entry (different name, same repo,
+    // different case) is not duplicated; it is only recorded so
+    // deleting it later sticks. Other presets are already recorded.
+    static const char* MANUAL_HEN =
+        "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap\n"
+        "[tool]\n"
+        "name=my hen switcher\n"
+        "repo=garnet0115/HEN-Switcher\n"
+        "asset=hen-switcher.nro\n"
+        "type=nro\n"
+        "target=switch/hen-switcher/hen-switcher.nro\n";
+    Tool manual_hen_tools[MAX_TOOLS];
+    int manual_hen_n = parse_config(MANUAL_HEN, manual_hen_tools,
+                                    MAX_TOOLS, NULL);
+    CHECK(manual_hen_n == 1);
+    adds = plan_preset_merge(MANUAL_HEN, presets, preset_count,
+                             manual_hen_tools, manual_hen_n,
+                             add_idx, MAX_TOOLS,
+                             record_ids, &record_count, MAX_TOOLS);
+    CHECK(adds == 0 && record_count == 1);
+    CHECK(strcmp(record_ids[0], "hen-switcher") == 0);
+
+    // Broken config: parses to zero tools, which is main.c's gate for
+    // skipping the preset merge entirely (file left untouched).
+    static const char* BROKEN =
+        "[tool]\n"
+        "name=broken\n"
+        "repo=noslash\n"
+        "asset=*.nro\n"
+        "type=nro\n"
+        "target=switch/x.nro\n";
+    Tool broken_tools[MAX_TOOLS];
+    CHECK(parse_config(BROKEN, broken_tools, MAX_TOOLS, NULL) == 0);
 
     // Block extraction round-trips through the parser.
     char block[2048];
@@ -272,6 +442,13 @@ int main(void) {
     Tool one[MAX_TOOLS];
     CHECK(parse_config(block, one, MAX_TOOLS, NULL) == 1);
     CHECK(strcmp(one[0].repo, "Hinoaaaaaf212/SeedSwap") == 0);
+    CHECK(extract_tool_block(PRESETS, "HEN Switcher",
+                             block, sizeof(block)));
+    CHECK(parse_config(block, one, MAX_TOOLS, NULL) == 1);
+    CHECK(strcmp(one[0].repo, "Garnet0115/hen-switcher") == 0);
+    CHECK(strcmp(one[0].target,
+                 "switch/hen-switcher/hen-switcher.nro") == 0);
+    CHECK(!one[0].is_zip && !one[0].channel_pre);
     CHECK(!extract_tool_block(PRESETS, "RetroArch",
                               block, sizeof(block)));
     CHECK(!extract_tool_block(PRESETS, "no such tool",
@@ -786,6 +963,7 @@ int main(void) {
         // Version comparison across the public 1.0.0 boundary:
         // future tags must sort above the installed 1.0.0.
         CHECK(version_cmp("1.0.1", "1.0.0") > 0);
+        CHECK(version_cmp("1.0.3", "1.0.2") > 0);
         CHECK(version_cmp("1.1.0", "1.0.0") > 0);
         CHECK(version_cmp("2.0.0", "1.0.0") > 0);
         CHECK(version_cmp("1.0.0", "1.0.0") == 0);

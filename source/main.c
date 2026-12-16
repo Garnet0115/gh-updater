@@ -13,7 +13,8 @@
 // design, generalized to a registry of tools.
 //
 // Tools are listed in sdmc:/switch/gh-updater/tools.txt (written with
-// presets on first run: nx2-flow, S2-Loader, SeedSwap). Built-in
+// presets on first run: nx2-flow, S2-Loader, SeedSwap, HEN Switcher).
+// Built-in
 // presets are only for tools NOT installable via brewstore (user
 // policy, 2026-12-16); RetroArch and SW2 NRO Forwarder were removed
 // during beta development for that reason. Existing tools.txt entries for them are
@@ -79,7 +80,7 @@
 static int g_lang = 0;
 #include "strings.h"
 
-#define UPDATER_VERSION "1.0.2"
+#define UPDATER_VERSION "1.0.3"
 #define CONFIG_DIR "sdmc:/switch/gh-updater"
 #define CONFIG_PATH CONFIG_DIR "/tools.txt"
 #define STATE_PATH CONFIG_DIR "/state.txt"
@@ -121,7 +122,7 @@ static const char* DEFAULT_CONFIG =
     "# The next line records which built-in presets have been offered;\n"
     "# gh-updater appends new presets automatically and never brings\n"
     "# back one you deleted. Leave the line in place.\n"
-    "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap\n"
+    "# gh-updater: presets-offered=nx2-flow,s2-loader,seedswap,hen-switcher\n"
     "#\n"
     "# Start screen: github (default) or tools. The home screen's\n"
     "# Minus button toggles it and appends a new line; last wins.\n"
@@ -170,6 +171,14 @@ static const char* DEFAULT_CONFIG =
     "asset=seedswap.nro\n"
     "type=nro\n"
     "target=switch/seedswap.nro\n"
+    "channel=stable\n"
+    "\n"
+    "[tool]\n"
+    "name=HEN Switcher\n"
+    "repo=Garnet0115/hen-switcher\n"
+    "asset=hen-switcher.nro\n"
+    "type=nro\n"
+    "target=switch/hen-switcher/hen-switcher.nro\n"
     "channel=stable\n";
 
 static PadState g_pad;
@@ -4035,7 +4044,8 @@ int main(void) {
             log_line("wrote default config to %s", CONFIG_PATH);
             snprintf(g_notice, sizeof(g_notice),
                      "First run: wrote the default tool list to\n%s\n"
-                     "(nx2-flow, S2-Loader, SeedSwap).", CONFIG_PATH);
+                     "(nx2-flow, S2-Loader, SeedSwap, HEN Switcher).",
+                     CONFIG_PATH);
         }
         config = strdup(DEFAULT_CONFIG);
         config_len = strlen(config);

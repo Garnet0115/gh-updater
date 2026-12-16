@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.3 — 2026-12-16
+
+- 内蔵プリセットに HEN Switcher（Garnet0115/hen-switcher）を追加。
+  「brewstoreでインストールできないツールだけ」というプリセット
+  方針どおり（HEN Switcherはbrewstoreにありません）。アセット
+  `hen-switcher.nro` を `/switch/hen-switcher/hen-switcher.nro` に
+  インストールします（安定版チャンネル）
+- 既存の `tools.txt` には初回起動時に自動で追記されます（1回だけ。
+  `presets-offered` マーカーで記録）。削除したプリセットが復活する
+  ことはなく、壊れた設定ファイルはそのまま触りません
+
 ## v1.0.2 — 2026-12-16
 
 - アプリアイコンを追加（角丸カードに「gh」＋上向き矢印バッジ）。

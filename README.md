@@ -23,8 +23,8 @@ them to the SD card, with backup and rollback.*
   Zen Maru Gothic（OFL）から選べます。自分のフォントファイル
   （`sdmc:/switch/gh-updater/font.ttf`）も使えます（下記）
 - 内蔵プリセットは **brewstoreでインストールできないツールだけ**
-  です（nx2-flow / S2-Loader / SeedSwap）。brewstoreにあるものは
-  そちらで入れてください。検索・URLから自分で追加する分には
+  です（nx2-flow / S2-Loader / SeedSwap / HEN Switcher）。
+  brewstoreにあるものはそちらで入れてください。検索・URLから自分で追加する分には
   制限はありません
 
 ## 言語設定
@@ -163,7 +163,7 @@ cd tests && cc -I../source -o host_test host_test.c && ./host_test
 
 ## 履歴
 
-v1.0.0が最初の公開版です（最新はv1.0.2）。それまでの開発ビルド（2026-12-15〜16）は
+v1.0.0が最初の公開版です（最新はv1.0.3）。それまでの開発ビルド（2026-12-15〜16）は
 beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 ## クレジット
@@ -173,7 +173,8 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
   Zen Maru Gothic（いずれもSIL Open Font License 1.1、
   `tools/licenses/` 参照）
 - stb_truetype（Sean Barrett、パブリックドメイン/MIT）
-- 更新対象ツールの作者のみなさん（nx2-flow、S2-Loader、SeedSwapほか）
+- 更新対象ツールの作者のみなさん（nx2-flow、S2-Loader、SeedSwap、
+  HEN Switcherほか）
 
 ## ライセンス
 
@@ -197,8 +198,8 @@ Features:
 - Font selection: Noto Sans CJK JP / M PLUS 1p / BIZ UDPGothic /
   Zen Maru Gothic (all OFL), plus your own custom font file
 - Built-in presets only cover tools that are NOT installable via
-  brewstore (nx2-flow / S2-Loader / SeedSwap); anything you add
-  yourself via search/URL is unrestricted
+  brewstore (nx2-flow / S2-Loader / SeedSwap / HEN Switcher);
+  anything you add yourself via search/URL is unrestricted
 
 Install:
 
