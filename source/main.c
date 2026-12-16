@@ -74,7 +74,7 @@
 
 #include "logic.h"
 
-#define UPDATER_VERSION "1.0.0"
+#define UPDATER_VERSION "1.0.1"
 #define CONFIG_DIR "sdmc:/switch/gh-updater"
 #define CONFIG_PATH CONFIG_DIR "/tools.txt"
 #define STATE_PATH CONFIG_DIR "/state.txt"
@@ -121,6 +121,12 @@ static const char* DEFAULT_CONFIG =
     "# Start screen: github (default) or tools. The home screen's\n"
     "# Minus button toggles it and appends a new line; last wins.\n"
     "# gh-updater: start=github\n"
+    "#\n"
+    "# Font: noto (default), mplus1p, bizudp, zenmaru, or custom.\n"
+    "# The home screen's font picker appends a new line; last wins.\n"
+    "# custom renders sdmc:/switch/gh-updater/font.ttf (or .otf/.ttc)\n"
+    "# supplied by you; bundled fonts are OFL-licensed.\n"
+    "# gh-updater: font=noto\n"
     "#\n"
     "# Self-update: gh-updater updates itself from its official\n"
     "# GitHub releases (Garnet0115/gh-updater, asset gh-updater.nro);\n"
@@ -1806,21 +1812,21 @@ static void gui_topbar(int tab) {
     gui_text(172, 118, 26, COL_FAINT, "GitHub release updater");
     char ver[64];
     snprintf(ver, sizeof(ver), "v%s", UPDATER_VERSION);
-    int vw = gui_text_width(ver, 28);
-    gui_text(GUI_W - 72 - vw, 66, 28, COL_SUB, ver);
+    int vw = gui_text_width(ver, 26);
+    gui_text(GUI_W - 72 - vw, 66, 26, COL_SUB, ver);
 
     const char* tabs[3] = { "GitHub", "更新候補", "ブックマーク" };
     int x = 72;
     int y = 168;
     for (int i = 0; i < 3; i++) {
-        int w = gui_text_width(tabs[i], 32) + 64;
+        int w = gui_text_width(tabs[i], 30) + 64;
         if (i == 1)
             w += 56; // room for the count badge
         bool active = i == tab;
         gui_round_rect(x, y, w, 64, 32, active ? COL_CARD_HI : COL_CARD);
         if (active)
-            gui_round_outline(x, y, w, 64, 32, COL_ACCENT2);
-        gui_text(x + 32, y + 13, 32, active ? COL_TEXT : COL_SUB, tabs[i]);
+            gui_round_outline(x, y, w, 64, 30, COL_ACCENT2);
+        gui_text(x + 32, y + 15, 30, active ? COL_TEXT : COL_SUB, tabs[i]);
         if (i == 1) {
             char count[32];
             int updates = gui_updates_known();
@@ -1828,11 +1834,11 @@ static void gui_topbar(int tab) {
                 snprintf(count, sizeof(count), "%d", updates);
             else
                 snprintf(count, sizeof(count), "%d", g_tool_count);
-            int bw = gui_text_width(count, 24) + 28;
+            int bw = gui_text_width(count, 26) + 28;
             int bx = x + w - bw - 14;
             gui_round_rect(bx, y + 12, bw, 40, 20,
                            updates > 0 ? COL_GREEN : COL_LINE);
-            gui_text(bx + 14, y + 18, 24,
+            gui_text(bx + 14, y + 16, 26,
                      updates > 0 ? COL_BLACK : COL_SUB, count);
         }
         x += w + 20;
@@ -1856,9 +1862,9 @@ void gui_render_status(void) {
     gui_topbar(1);
     int pw = 1240, ph = 620;
     int px = (GUI_W - pw) / 2, py = 300;
-    gui_round_rect(px, py, pw, ph, 28, COL_CARD);
-    gui_round_outline(px, py, pw, ph, 28, COL_LINE);
-    gui_text_wrap(px + 56, py + 48, 32, COL_TEXT, g_status_text,
+    gui_round_rect(px, py, pw, ph, 26, COL_CARD);
+    gui_round_outline(px, py, pw, ph, 26, COL_LINE);
+    gui_text_wrap(px + 56, py + 48, 30, COL_TEXT, g_status_text,
                   pw - 112, 46, 8);
     if (g_progress_total > 0 && g_progress_done >= 0) {
         int pct = (int)(g_progress_done * 100 / g_progress_total);
@@ -1991,15 +1997,15 @@ static void gui_message(const char* title, const char* body) {
         gui_topbar(0);
         int pw = 1240, ph = 560;
         int px = (GUI_W - pw) / 2, py = 320;
-        gui_round_rect(px, py, pw, ph, 28, COL_CARD);
-        gui_round_outline(px, py, pw, ph, 28, COL_LINE);
-        gui_text(px + 56, py + 44, 40, COL_TEXT, title);
-        gui_text_wrap(px + 56, py + 124, 32, COL_SUB, body,
+        gui_round_rect(px, py, pw, ph, 26, COL_CARD);
+        gui_round_outline(px, py, pw, ph, 26, COL_LINE);
+        gui_text(px + 56, py + 44, 38, COL_TEXT, title);
+        gui_text_wrap(px + 56, py + 124, 30, COL_SUB, body,
                       pw - 112, 48, 6);
         gui_round_rect(px + pw - 280, py + ph - 104, 224, 64, 32,
                        COL_ACCENT);
-        int tw = gui_text_width("OK", 32);
-        gui_text(px + pw - 280 + (224 - tw) / 2, py + ph - 91, 32,
+        int tw = gui_text_width("OK", 30);
+        gui_text(px + pw - 280 + (224 - tw) / 2, py + ph - 89, 30,
                  COL_WHITE, "OK");
         gui_end();
     }
@@ -2025,18 +2031,18 @@ static bool gui_confirm(const char* title, const char* body,
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_round_rect(px, py, pw, ph, 28, COL_CARD);
-        gui_round_outline(px, py, pw, ph, 28, COL_LINE);
-        gui_text(px + 56, py + 44, 40, COL_TEXT, title);
-        gui_text_wrap(px + 56, py + 124, 32, COL_SUB, body,
+        gui_round_rect(px, py, pw, ph, 26, COL_CARD);
+        gui_round_outline(px, py, pw, ph, 26, COL_LINE);
+        gui_text(px + 56, py + 44, 38, COL_TEXT, title);
+        gui_text_wrap(px + 56, py + 124, 30, COL_SUB, body,
                       pw - 112, 48, 7);
-        gui_round_rect(cancel_x, btn_y, 264, 72, 36, COL_CARD_HI);
-        int cw = gui_text_width("キャンセル", 32);
-        gui_text(cancel_x + (264 - cw) / 2, btn_y + 16, 32,
+        gui_round_rect(cancel_x, btn_y, 264, 72, 34, COL_CARD_HI);
+        int cw = gui_text_width("キャンセル", 30);
+        gui_text(cancel_x + (264 - cw) / 2, btn_y + 18, 30,
                  COL_TEXT, "キャンセル");
-        gui_round_rect(ok_x, btn_y, 264, 72, 36, COL_ACCENT);
-        int ow = gui_text_width(ok_label, 32);
-        gui_text(ok_x + (264 - ow) / 2, btn_y + 16, 32,
+        gui_round_rect(ok_x, btn_y, 264, 72, 34, COL_ACCENT);
+        int ow = gui_text_width(ok_label, 30);
+        gui_text(ok_x + (264 - ow) / 2, btn_y + 18, 30,
                  COL_WHITE, ok_label);
         gui_end();
     }
@@ -2271,8 +2277,8 @@ static bool gui_keyboard(const char* title, const char* initial,
                 gui_round_rect(x, y, kw, kh, 16,
                                focus ? COL_ACCENT : COL_CARD);
                 char key[2] = { rows[r][c], '\0' };
-                int w = gui_text_width(key, 36);
-                gui_text(x + (kw - w) / 2, y + 20, 36,
+                int w = gui_text_width(key, 34);
+                gui_text(x + (kw - w) / 2, y + 22, 34,
                          focus ? COL_WHITE : COL_TEXT, key);
             }
         }
@@ -2285,8 +2291,8 @@ static bool gui_keyboard(const char* title, const char* initial,
             gui_round_rect(x, ay, aw, kh, 16,
                            focus ? COL_ACCENT
                                  : active_shift ? COL_CARD_HI : COL_CARD);
-            int w = gui_text_width(actions[c], 32);
-            gui_text(x + (aw - w) / 2, ay + 22, 32,
+            int w = gui_text_width(actions[c], 30);
+            gui_text(x + (aw - w) / 2, ay + 24, 30,
                      focus ? COL_WHITE : COL_TEXT, actions[c]);
         }
         const char* hints[][2] = {
@@ -2713,11 +2719,11 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
         gui_topbar(0);
         gui_text(72, 272, 44, COL_TEXT, "更新候補に追加");
         int px = 72, py = 356, pw = GUI_W - 144, ph = 560;
-        gui_round_rect(px, py, pw, ph, 28, COL_CARD);
-        gui_round_outline(px, py, pw, ph, 28, COL_LINE);
+        gui_round_rect(px, py, pw, ph, 26, COL_CARD);
+        gui_round_outline(px, py, pw, ph, 26, COL_LINE);
         int tx = px + 52, ty = py + 40;
-        gui_text(tx, ty, 42, COL_TEXT, name);
-        int bx = tx + gui_text_width(name, 42) + 28;
+        gui_text(tx, ty, 44, COL_TEXT, name);
+        int bx = tx + gui_text_width(name, 44) + 28;
         bx += gui_badge(bx, ty + 2,
                         rel->prerelease ? "プレリリース" : "安定版",
                         rel->prerelease ? COL_AMBER : COL_GREEN,
@@ -2726,15 +2732,15 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
         char line[1024];
         snprintf(line, sizeof(line), "%s  /  %s", ctx->repo,
                  rel->tag);
-        gui_text(tx, ty, 32, COL_SUB, line);
+        gui_text(tx, ty, 30, COL_SUB, line);
         ty += 58;
         snprintf(line, sizeof(line), "アセット: %s", asset->name);
-        gui_text_clip(tx, ty, 32, COL_TEXT, line, pw - 104);
+        gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
         ty += 58;
         if (is_zip) {
             snprintf(line, sizeof(line), "形式: zip展開  展開先: %s",
                      allow_csv);
-            gui_text_clip(tx, ty, 32, COL_TEXT, line, pw - 104);
+            gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
             ty += 58;
             if (require[0]) {
                 snprintf(line, sizeof(line), "必須ファイル: %s",
@@ -2747,7 +2753,7 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
         } else {
             snprintf(line, sizeof(line), "形式: 単体nro  配置先: %s",
                      target);
-            gui_text_clip(tx, ty, 32, COL_TEXT, line, pw - 104);
+            gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
         }
         const char* hints[][2] = {
             { "A", "追加する" }, { "Y", "追加＋ブックマーク" },
@@ -2819,11 +2825,11 @@ static bool add_asset_screen(AddContext* ctx) {
         char sub[512];
         snprintf(sub, sizeof(sub), "%s  /  %s%s", ctx->repo,
                  rel->tag, rel->prerelease ? " (プレリリース)" : "");
-        gui_text(72, 336, 32, COL_SUB, sub);
+        gui_text(72, 336, 30, COL_SUB, sub);
         char relpos[128];
         snprintf(relpos, sizeof(relpos), "リリース %d / %d  (L/Rで切替)",
                  ctx->release_index + 1, ctx->release_count);
-        gui_text(GUI_W - 72 - gui_text_width(relpos, 28), 340, 28,
+        gui_text(GUI_W - 72 - gui_text_width(relpos, 26), 340, 26,
                  COL_FAINT, relpos);
         const int list_y = 470, row_h = 92;
         int first = selected >= 6 ? selected - 5 : 0;
@@ -3056,7 +3062,7 @@ static bool search_flow(void) {
                 if (focus)
                     gui_round_outline(72, y, GUI_W - 144,
                                       row_h - 14, 20, COL_ACCENT2);
-                gui_text_clip(116, y + 14, 36, COL_TEXT,
+                gui_text_clip(116, y + 14, 34, COL_TEXT,
                               repo->full_name, 1050);
                 char meta[256];
                 snprintf(meta, sizeof(meta), "★ %ld%s%s",
@@ -3067,7 +3073,7 @@ static bool search_flow(void) {
                          gui_text_width(meta, 30), y + 18, 30,
                          COL_AMBER, meta);
                 if (repo->description[0])
-                    gui_text_clip(116, y + 58, 28, COL_SUB,
+                    gui_text_clip(116, y + 58, 26, COL_SUB,
                                   repo->description,
                                   GUI_W - 144 - 88);
                 if (find_tool_by_repo(repo->full_name) >= 0)
@@ -3189,10 +3195,10 @@ static int bookmarks_screen(int* open_tool) {
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text(116, y + 14, 36, COL_AMBER, "★");
-            gui_text_clip(176, y + 14, 36, COL_TEXT, bm->name,
+            gui_text(116, y + 14, 34, COL_AMBER, "★");
+            gui_text_clip(176, y + 14, 34, COL_TEXT, bm->name,
                           1000);
-            gui_text_clip(176, y + 58, 28, COL_SUB, bm->repo,
+            gui_text_clip(176, y + 58, 26, COL_SUB, bm->repo,
                           1000);
             if (find_tool_by_repo(bm->repo) >= 0)
                 gui_badge(GUI_W - 72 - 300, y + 26, "登録済み",
@@ -3217,6 +3223,130 @@ static int bookmarks_screen(int* open_tool) {
     }
 }
 
+
+// ------------------------------------------------------------ font picker
+//
+// Bundled OFL fonts plus an optional user-supplied custom font
+// (font.ttf/.otf/.ttc next to tools.txt, rendered at runtime with
+// stb_truetype; proprietary fonts are never bundled).  Moving the
+// selection applies the font immediately as a live preview; A
+// confirms and persists "# gh-updater: font=<id>" in tools.txt,
+// B reverts to the font in use when the picker opened.
+static void font_picker_screen(void) {
+    static const char* names[FONT_ID_COUNT] = {
+        "Noto Sans CJK JP", "M PLUS 1p", "BIZ UDPGothic",
+        "Zen Maru Gothic", "カスタム (font.ttf)",
+    };
+    static const char* subs[FONT_ID_COUNT] = {
+        "標準・すっきり", "丸みのある定番", "読みやすさ重視 (UD)",
+        "やわらかい丸ゴシック", "自分のフォントファイルを使う",
+    };
+    int original = g_font_index;
+    int selected = original;
+    bool custom_present = gui_custom_font_present();
+    for (;;) {
+        if (!appletMainLoop())
+            return;
+        GuiInput in = gui_poll();
+        if (in.down & HidNpadButton_B) {
+            if (g_font_index != original)
+                gui_font_select(original);
+            return;
+        }
+        if (in.down & HidNpadButton_Plus) {
+            if (g_font_index != original)
+                gui_font_select(original);
+            return;
+        }
+        int move = 0;
+        if (in.down & HidNpadButton_Up)
+            move = -1;
+        if (in.down & HidNpadButton_Down)
+            move = 1;
+        const int list_y = 340, row_h = 104;
+        if (in.tapped) {
+            int idx = (in.tap_y - list_y) / row_h;
+            if (idx >= 0 && idx < FONT_ID_COUNT) {
+                if (idx == selected)
+                    in.down |= HidNpadButton_A;
+                else
+                    move = idx - selected;
+            }
+        }
+        if (move) {
+            selected = (selected + move + FONT_ID_COUNT) %
+                       FONT_ID_COUNT;
+            // Live preview: apply immediately (custom only when the
+            // file is actually there).
+            if (selected != GUI_FONT_CUSTOM || custom_present)
+                gui_font_select(selected);
+        }
+        if (in.down & HidNpadButton_A) {
+            if (selected == GUI_FONT_CUSTOM && !custom_present) {
+                gui_message(
+                    "カスタムフォント",
+                    "font.ttf が見つかりません。\n\n"
+                    "使いたいフォントファイルを\n"
+                    "sdmc:/switch/gh-updater/font.ttf\n"
+                    "(font.otf / font.ttc でも可) に置いてから\n"
+                    "もう一度開いてください。\n\n"
+                    "同梱フォントはOFLライセンスのものだけです。"
+                    "ヒラギノやメイリオUIなどは同梱できないので、"
+                    "自分のコピーを置く形になります。");
+                continue;
+            }
+            if (g_font_index != selected)
+                gui_font_select(selected);
+            FILE* f = fopen(CONFIG_PATH, "a");
+            if (f) {
+                fprintf(f, "# gh-updater: font=%s\n",
+                        FONT_IDS[g_font_index]);
+                fclose(f);
+            }
+            log_line("font set to %s", FONT_IDS[g_font_index]);
+            snprintf(g_notice, sizeof(g_notice),
+                     "フォントを %s に設定しました。",
+                     names[g_font_index]);
+            return;
+        }
+        if (!gui_begin())
+            continue;
+        gui_topbar(0);
+        gui_text(72, 228, 44, COL_TEXT, "フォント設定");
+        gui_text(72, 292, 30, COL_SUB,
+                 "上下でプレビュー、Aで決定、Bで戻る");
+        for (int i = 0; i < FONT_ID_COUNT; i++) {
+            int y = list_y + i * row_h;
+            bool focus = i == selected;
+            bool unavailable =
+                i == GUI_FONT_CUSTOM && !custom_present;
+            gui_round_rect(72, y, GUI_W - 144, row_h - 14, 20,
+                           focus ? COL_CARD_HI : COL_CARD);
+            if (focus)
+                gui_round_outline(72, y, GUI_W - 144, row_h - 14,
+                                  20, COL_ACCENT2);
+            gui_text(116, y + 12, 34,
+                     unavailable ? COL_FAINT : COL_TEXT, names[i]);
+            gui_text(116, y + 54, 26, COL_SUB,
+                     unavailable
+                         ? "font.ttf を置くと使えます"
+                         : subs[i]);
+            gui_text(GUI_W - 72 - 720, y + 26, 34,
+                     unavailable ? COL_FAINT : COL_SUB,
+                     "あいうえお ABC abc 123");
+            if (i == original)
+                gui_badge(GUI_W - 72 - 220, y + 24, "使用中",
+                          COL_GREEN, COL_BLACK);
+        }
+        const char* hints[][2] = {
+            { "A", "決定" },
+            { "B", "戻る" },
+        };
+        gui_footer(hints, 2);
+        gui_end();
+    }
+}
+
 // ------------------------------------------------------------ home
 
 // GitHub browser home: the startup screen. Returns next screen:
@@ -3224,10 +3354,10 @@ static int bookmarks_screen(int* open_tool) {
 static int home_screen(int* open_tool) {
     *open_tool = -1;
     // Focus rows: 0 search, 1 URL, 2 tools, 3 bookmarks,
-    // then bookmark shortcuts.
+    // 4 font picker, then bookmark shortcuts.
     int selected = 0;
     for (;;) {
-        int rows = 4 + (g_bookmark_count < 4 ? g_bookmark_count : 4);
+        int rows = 5 + (g_bookmark_count < 4 ? g_bookmark_count : 4);
         if (selected >= rows)
             selected = rows - 1;
         if (!appletMainLoop())
@@ -3283,8 +3413,10 @@ static int home_screen(int* open_tool) {
                 return 1;
             } else if (selected == 3) {
                 return 2;
+            } else if (selected == 4) {
+                font_picker_screen();
             } else {
-                Bookmark* bm = &g_bookmarks[selected - 4];
+                Bookmark* bm = &g_bookmarks[selected - 5];
                 int existing = find_tool_by_repo(bm->repo);
                 if (existing >= 0) {
                     *open_tool = existing;
@@ -3303,13 +3435,14 @@ static int home_screen(int* open_tool) {
             continue;
         gui_topbar(0);
         // Left column: actions.
-        struct { const char* title; const char* sub; } actions[4] = {
+        struct { const char* title; const char* sub; } actions[5] = {
             { "GitHubを検索", "キーワードでリポジトリを探す" },
             { "URLを直接入力", "github.com/owner/repo を指定" },
             { "更新候補", "登録済みツールの更新チェックと導入" },
             { "ブックマーク", "保存したリポジトリ一覧" },
+            { "フォント設定", "表示フォントを選ぶ" },
         };
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             int y = list_y + i * row_h;
             bool focus = selected == i;
             gui_round_rect(72, y, 1080, row_h - 16, 24,
@@ -3318,7 +3451,7 @@ static int home_screen(int* open_tool) {
                 gui_round_outline(72, y, 1080, row_h - 16, 24,
                                   COL_ACCENT2);
             gui_text(124, y + 10, 38, COL_TEXT, actions[i].title);
-            gui_text(124, y + 54, 28, COL_SUB, actions[i].sub);
+            gui_text(124, y + 54, 26, COL_SUB, actions[i].sub);
             if (i == 2) {
                 int updates = gui_updates_known();
                 char badge[96];
@@ -3346,9 +3479,9 @@ static int home_screen(int* open_tool) {
         }
         // Right column: bookmark shortcuts / guide.
         int rx = 1212, rw = GUI_W - 72 - rx;
-        gui_text(rx, list_y - 6, 32, COL_SUB, "ブックマーク");
+        gui_text(rx, list_y - 6, 30, COL_SUB, "ブックマーク");
         if (g_bookmark_count == 0) {
-            gui_round_rect(rx, list_y + 48, rw, 300, 24, COL_CARD);
+            gui_round_rect(rx, list_y + 48, rw, 300, 26, COL_CARD);
             gui_text_wrap(rx + 36, list_y + 84, 30, COL_SUB,
                           "検索結果でYを押すと、ここに"
                           "ショートカットが並びます。\n\n"
@@ -3360,7 +3493,7 @@ static int home_screen(int* open_tool) {
             for (int i = 0; i < shown; i++) {
                 Bookmark* bm = &g_bookmarks[i];
                 int y = list_y + 48 + i * row_h;
-                bool focus = selected == 4 + i;
+                bool focus = selected == 5 + i;
                 gui_round_rect(rx, y, rw, row_h - 16, 24,
                                focus ? COL_CARD_HI : COL_CARD);
                 if (focus)
@@ -3517,19 +3650,19 @@ static int tools_screen(int* selected_io, int* open_tool) {
             (void)cp;
             snprintf(initial, sizeof(initial), "%.*s",
                      (int)(p - tool->name), tool->name);
-            int iw = gui_text_width(initial, 36);
-            gui_text(104 + (66 - iw) / 2, y + 30, 36, COL_WHITE,
+            int iw = gui_text_width(initial, 34);
+            gui_text(104 + (66 - iw) / 2, y + 30, 34, COL_WHITE,
                      initial);
             gui_text_clip(204, y + 14, 38, COL_TEXT, tool->name,
                           620);
-            gui_text_clip(204, y + 60, 28, COL_FAINT, tool->repo,
+            gui_text_clip(204, y + 60, 26, COL_FAINT, tool->repo,
                           620);
             char vers[256];
             snprintf(vers, sizeof(vers), "%s  →  %s",
                      tool->installed[0] ? tool->installed : "?",
                      target->found ? target->ver
                                    : target->known ? "なし" : "?");
-            gui_text(880, y + 30, 36, COL_TEXT, vers);
+            gui_text(880, y + 30, 34, COL_TEXT, vers);
             tool_badges(tool, 1330, y + 30);
         }
         if (g_notice[0])
@@ -3712,12 +3845,12 @@ static bool tool_detail_gui(Tool* tool) {
         gui_topbar(1);
         // Header card.
         int px = 72, py = 300, pw = GUI_W - 144;
-        gui_round_rect(px, py, pw, 300, 28, COL_CARD);
-        gui_round_outline(px, py, pw, 300, 28, COL_LINE);
-        gui_text(px + 52, py + 36, 54, COL_TEXT, tool->name);
+        gui_round_rect(px, py, pw, 300, 26, COL_CARD);
+        gui_round_outline(px, py, pw, 300, 26, COL_LINE);
+        gui_text(px + 52, py + 36, 48, COL_TEXT, tool->name);
         tool_badges(tool, px + 52 +
-                    gui_text_width(tool->name, 54) + 36, py + 48);
-        gui_text(px + 52, py + 116, 32, COL_SUB, tool->repo);
+                    gui_text_width(tool->name, 48) + 36, py + 48);
+        gui_text(px + 52, py + 116, 30, COL_SUB, tool->repo);
         // Version columns.
         struct { const char* label; const char* value; } cols[3];
         char installed_buf[128], target_buf[128];
@@ -3736,13 +3869,13 @@ static bool tool_detail_gui(Tool* tool) {
                                             : "なし";
         for (int i = 0; i < 3; i++) {
             int cx = px + 52 + i * 560;
-            gui_text(cx, py + 180, 28, COL_FAINT, cols[i].label);
+            gui_text(cx, py + 180, 26, COL_FAINT, cols[i].label);
             gui_text_clip(cx, py + 220, 44, COL_TEXT, cols[i].value,
                           520);
         }
         int ty = py + 340;
         if (tool->is_self && !tool->self_configured) {
-            gui_text_wrap(px + 8, ty, 32, COL_AMBER,
+            gui_text_wrap(px + 8, ty, 30, COL_AMBER,
                           "自己更新は未設定です。tools.txt の "
                           "self_repo 行が正しい owner/repo に"
                           "なっていません（デフォルトは "
@@ -3755,24 +3888,24 @@ static bool tool_detail_gui(Tool* tool) {
             char line[640];
             snprintf(line, sizeof(line), "アセット: %s",
                      target->asset_name);
-            gui_text_clip(px + 8, ty, 32, COL_SUB, line, pw - 16);
+            gui_text_clip(px + 8, ty, 30, COL_SUB, line, pw - 16);
             ty += 56;
             if (tool->channel_pre)
-                gui_text(px + 8, ty, 32, COL_AMBER,
+                gui_text(px + 8, ty, 30, COL_AMBER,
                          "警告: 実験的なプレリリースビルドです。");
             else if (tool->installed[0] &&
                      version_cmp(target->ver, tool->installed) < 0)
-                gui_text(px + 8, ty, 32, COL_AMBER,
+                gui_text(px + 8, ty, 30, COL_AMBER,
                          "警告: 対象はインストール済みより"
                          "古いバージョンです。");
             else if (tool->installed[0] &&
                      strcmp(tool->installed, target->ver) == 0)
-                gui_text(px + 8, ty, 32, COL_SUB,
+                gui_text(px + 8, ty, 30, COL_SUB,
                          "既にこのバージョンです。"
                          "Aで再インストールできます。");
             ty += 56;
         } else if (target->known) {
-            gui_text(px + 8, ty, 32, COL_SUB,
+            gui_text(px + 8, ty, 30, COL_SUB,
                      tool->channel_pre
                          ? "プレリリースが見つかりませんでした。"
                          : "安定版が見つかりませんでした。"
@@ -3973,6 +4106,8 @@ int main(void) {
             scan = value;
         }
     }
+    // Font setting: "# gh-updater: font=<id>" (last line wins).
+    int font_index = parse_font_setting(config);
     // Self-update setting: "# gh-updater: self_repo=owner/repo".
     char self_repo[160] = {0};
     int self_state = parse_self_repo(config, self_repo,
@@ -4059,6 +4194,8 @@ int main(void) {
 
     // Graphical UI first; text UI is the fallback.
     g_gui_active = gui_init();
+    if (g_gui_active)
+        gui_font_select(font_index);
     if (!g_gui_active) {
         consoleInit(NULL);
         log_line("gui unavailable; using text UI");

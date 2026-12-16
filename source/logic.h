@@ -759,6 +759,61 @@ static void self_tool_init(Tool* tool, const char* repo) {
         !self_repo_is_placeholder(repo);
 }
 
+// ---------------------------------------------------------- font choice
+//
+// Bundled fonts are OFL (see tools/licenses/); a user-supplied
+// custom font (font.ttf/.otf/.ttc next to tools.txt) is rendered at
+// runtime and never redistributed.  The choice persists as one
+// setting line in tools.txt, last such line wins:
+//
+//   # gh-updater: font=bizudp
+//
+// Ids: noto, mplus1p, bizudp, zenmaru, custom.  Unknown or missing
+// values resolve to the default (noto).
+
+#define FONT_MARKER "# gh-updater: font="
+#define FONT_DEFAULT_ID "noto"
+#define FONT_CUSTOM_ID "custom"
+#define FONT_ID_COUNT 5
+
+static const char* const FONT_IDS[FONT_ID_COUNT] = {
+    "noto", "mplus1p", "bizudp", "zenmaru", "custom",
+};
+
+// Index of a font id, or -1 when unknown. Case-insensitive.
+static int font_id_index(const char* id) {
+    if (!id)
+        return -1;
+    for (int i = 0; i < FONT_ID_COUNT; i++)
+        if (strcasecmp(id, FONT_IDS[i]) == 0)
+            return i;
+    return -1;
+}
+
+// Read the font setting from config text. Returns the font index
+// (FONT_IDS order; custom is last), defaulting to 0 (noto) when the
+// line is missing or names an unknown font.
+static int parse_font_setting(const char* text) {
+    const char* scan = text;
+    const char* hit;
+    int index = 0;
+    while ((hit = strstr(scan, FONT_MARKER)) != NULL) {
+        const char* value = hit + strlen(FONT_MARKER);
+        char line[64];
+        size_t li = 0;
+        while (value[li] && value[li] != '\n' && li + 1 < sizeof(line)) {
+            line[li] = value[li];
+            li++;
+        }
+        line[li] = '\0';
+        trim(line);
+        int found = font_id_index(line);
+        index = found >= 0 ? found : 0;
+        scan = value;
+    }
+    return index;
+}
+
 // ------------------------------------------- GitHub URL/search/bookmarks
 //
 // Pure helpers for registering tools from a pasted GitHub URL, a

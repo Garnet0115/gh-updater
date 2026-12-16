@@ -752,6 +752,29 @@ int main(void) {
         CHECK(self.self_configured);
         CHECK(strcmp(self.repo, "Garnet0115/gh-updater") == 0);
 
+
+        // Font setting: ids, last line wins, unknown/missing -> noto.
+        CHECK(font_id_index("noto") == 0);
+        CHECK(font_id_index("mplus1p") == 1);
+        CHECK(font_id_index("bizudp") == 2);
+        CHECK(font_id_index("zenmaru") == 3);
+        CHECK(font_id_index("custom") == 4);
+        CHECK(font_id_index("BIZUDP") == 2);
+        CHECK(font_id_index("hiragino") == -1);
+        CHECK(font_id_index("") == -1);
+        CHECK(font_id_index(NULL) == -1);
+        CHECK(parse_font_setting("") == 0);
+        CHECK(parse_font_setting("# gh-updater: font=bizudp\n") == 2);
+        CHECK(parse_font_setting("# gh-updater: font=custom\n") == 4);
+        CHECK(parse_font_setting(
+                  "# gh-updater: font=mplus1p\n"
+                  "# gh-updater: font=zenmaru\n") == 3);
+        CHECK(parse_font_setting("# gh-updater: font=bogus\n") == 0);
+        CHECK(parse_font_setting(
+                  "# gh-updater: font=bizudp\n"
+                  "# gh-updater: font=bogus\n") == 0);
+        CHECK(parse_font_setting("# gh-updater: font= bizudp \n") == 2);
+
         // Version comparison across the public 1.0.0 boundary:
         // future tags must sort above the installed 1.0.0.
         CHECK(version_cmp("1.0.1", "1.0.0") > 0);

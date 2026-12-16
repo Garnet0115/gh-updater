@@ -21,7 +21,7 @@ BUILD		:=	build
 SOURCES		:=	source
 APP_TITLE	:=	GitHub updater
 APP_AUTHOR	:=	Muse
-APP_VERSION	:=	1.0.0
+APP_VERSION	:=	1.0.1
 
 DEVKITA64	:=	$(DEVKITPRO)/devkitA64
 PREFIX		:=	$(DEVKITA64)/bin/aarch64-none-elf-
