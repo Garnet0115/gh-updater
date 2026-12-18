@@ -7,20 +7,20 @@
 #define FONT_NOTO_H
 
 #include "font_types.h"
-#include "font_noto_26.h"
-#include "font_noto_30.h"
-#include "font_noto_34.h"
-#include "font_noto_38.h"
-#include "font_noto_44.h"
-#include "font_noto_48.h"
+#include "font_noto_24.h"
+#include "font_noto_28.h"
+#include "font_noto_32.h"
+#include "font_noto_36.h"
+#include "font_noto_42.h"
+#include "font_noto_46.h"
 
 static const FontFaceDef FONT_FACES_noto[] = {
-    { 26, 23, FONT_GLYPHS_noto_26, (int)(sizeof(FONT_GLYPHS_noto_26)/sizeof(FONT_GLYPHS_noto_26[0])), 1024, 2154, FONT_ATLAS_noto_26, 492118, 1102848 },
-    { 30, 27, FONT_GLYPHS_noto_30, (int)(sizeof(FONT_GLYPHS_noto_30)/sizeof(FONT_GLYPHS_noto_30[0])), 1024, 2795, FONT_ATLAS_noto_30, 566399, 1431040 },
-    { 34, 31, FONT_GLYPHS_noto_34, (int)(sizeof(FONT_GLYPHS_noto_34)/sizeof(FONT_GLYPHS_noto_34[0])), 1024, 3517, FONT_ATLAS_noto_34, 651429, 1800704 },
-    { 38, 34, FONT_GLYPHS_noto_38, (int)(sizeof(FONT_GLYPHS_noto_38)/sizeof(FONT_GLYPHS_noto_38[0])), 1024, 4281, FONT_ATLAS_noto_38, 740622, 2191872 },
-    { 44, 40, FONT_GLYPHS_noto_44, (int)(sizeof(FONT_GLYPHS_noto_44)/sizeof(FONT_GLYPHS_noto_44[0])), 1024, 5668, FONT_ATLAS_noto_44, 859563, 2902016 },
-    { 48, 43, FONT_GLYPHS_noto_48, (int)(sizeof(FONT_GLYPHS_noto_48)/sizeof(FONT_GLYPHS_noto_48[0])), 1024, 6724, FONT_ATLAS_noto_48, 943710, 3442688 },
+    { 24, 22, FONT_GLYPHS_noto_24, (int)(sizeof(FONT_GLYPHS_noto_24)/sizeof(FONT_GLYPHS_noto_24[0])), 1024, 1874, FONT_ATLAS_noto_24, 454280, 959488 },
+    { 28, 25, FONT_GLYPHS_noto_28, (int)(sizeof(FONT_GLYPHS_noto_28)/sizeof(FONT_GLYPHS_noto_28[0])), 1024, 2454, FONT_ATLAS_noto_28, 527422, 1256448 },
+    { 32, 29, FONT_GLYPHS_noto_32, (int)(sizeof(FONT_GLYPHS_noto_32)/sizeof(FONT_GLYPHS_noto_32[0])), 1024, 3153, FONT_ATLAS_noto_32, 610198, 1614336 },
+    { 36, 32, FONT_GLYPHS_noto_36, (int)(sizeof(FONT_GLYPHS_noto_36)/sizeof(FONT_GLYPHS_noto_36[0])), 1024, 3874, FONT_ATLAS_noto_36, 695421, 1983488 },
+    { 42, 38, FONT_GLYPHS_noto_42, (int)(sizeof(FONT_GLYPHS_noto_42)/sizeof(FONT_GLYPHS_noto_42[0])), 1024, 5160, FONT_ATLAS_noto_42, 818627, 2641920 },
+    { 46, 41, FONT_GLYPHS_noto_46, (int)(sizeof(FONT_GLYPHS_noto_46)/sizeof(FONT_GLYPHS_noto_46[0])), 1024, 6199, FONT_ATLAS_noto_46, 902260, 3173888 },
 };
 
 #endif /* FONT_NOTO_H */

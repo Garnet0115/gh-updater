@@ -931,26 +931,30 @@ int main(void) {
 
 
         // Font setting: ids, last line wins, unknown/missing -> noto.
+        // Legacy bundled-font ids (removed in v1.0.4) fall back to noto.
         CHECK(font_id_index("noto") == 0);
-        CHECK(font_id_index("mplus1p") == 1);
-        CHECK(font_id_index("bizudp") == 2);
-        CHECK(font_id_index("zenmaru") == 3);
-        CHECK(font_id_index("custom") == 4);
-        CHECK(font_id_index("BIZUDP") == 2);
+        CHECK(font_id_index("custom") == 1);
+        CHECK(font_id_index("CUSTOM") == 1);
+        CHECK(font_id_index("mplus1p") == -1);
+        CHECK(font_id_index("bizudp") == -1);
+        CHECK(font_id_index("zenmaru") == -1);
         CHECK(font_id_index("hiragino") == -1);
         CHECK(font_id_index("") == -1);
         CHECK(font_id_index(NULL) == -1);
         CHECK(parse_font_setting("") == 0);
-        CHECK(parse_font_setting("# gh-updater: font=bizudp\n") == 2);
-        CHECK(parse_font_setting("# gh-updater: font=custom\n") == 4);
+        CHECK(parse_font_setting("# gh-updater: font=noto\n") == 0);
+        CHECK(parse_font_setting("# gh-updater: font=custom\n") == 1);
         CHECK(parse_font_setting(
-                  "# gh-updater: font=mplus1p\n"
-                  "# gh-updater: font=zenmaru\n") == 3);
+                  "# gh-updater: font=custom\n"
+                  "# gh-updater: font=noto\n") == 0);
+        CHECK(parse_font_setting("# gh-updater: font=bizudp\n") == 0);
+        CHECK(parse_font_setting("# gh-updater: font=mplus1p\n") == 0);
+        CHECK(parse_font_setting("# gh-updater: font=zenmaru\n") == 0);
+        CHECK(parse_font_setting(
+                  "# gh-updater: font=custom\n"
+                  "# gh-updater: font=bizudp\n") == 0);
         CHECK(parse_font_setting("# gh-updater: font=bogus\n") == 0);
-        CHECK(parse_font_setting(
-                  "# gh-updater: font=bizudp\n"
-                  "# gh-updater: font=bogus\n") == 0);
-        CHECK(parse_font_setting("# gh-updater: font= bizudp \n") == 2);
+        CHECK(parse_font_setting("# gh-updater: font= custom \n") == 1);
         CHECK(parse_lang_setting("") == -1);
         CHECK(parse_lang_setting("# gh-updater: lang=ja\n") == 0);
         CHECK(parse_lang_setting("# gh-updater: lang=en\n") == 1);

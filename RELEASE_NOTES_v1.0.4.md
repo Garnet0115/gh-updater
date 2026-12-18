@@ -3,14 +3,19 @@
 同梱フォントの漢字拡張版です。
 
 - **収録文字をJIS第一水準漢字（2965字）まで拡張**:
-  ASCII・かな・記号と合わせて3276コードポイントを、
-  同梱4書体（Noto Sans CJK JP / M PLUS 1p / BIZ UDPGothic /
-  Zen Maru Gothic）×6サイズすべてに収録しました。
+  ASCII・かな・記号と合わせて3276コードポイントを収録しました。
   GitHubのリポジトリ説明文のような外部テキストの漢字も
   ほぼ表示できます
-- 代償として `.nro` は約3.1MBから約19.9MBに大きくなりました。
-  サイズぴったり焼き・等倍描画（ぼやけなし）と書体選択、
-  カスタムフォント（font.ttf）は従来どおりです
+- **同梱フォントはNoto Sans CJK JPのみに**:
+  漢字拡張に伴うサイズ増を避けるため、M PLUS 1p /
+  BIZ UDPGothic / Zen Maru Gothicの同梱を終了しました。
+  `tools.txt` に旧フォント名が残っている場合は自動でNotoに
+  フォールバックします。UDPやヒラギノ、メイリオUIなどは
+  カスタムフォント（`sdmc:/switch/gh-updater/font.ttf`）として
+  置けば従来どおり使えます
+- **UIの文字サイズを少し小さく**: 26/30/34/38/44/48px →
+  24/28/32/36/42/46px。サイズぴったり焼き・等倍描画
+  （ぼやけなし）は維持しています
 
-添付: `gh-updater.nro`（固定名）
-SHA256: `baba9eaba87812289b145fd0850767f1fb22d1aa783037d1bdcf62abcd3c47fc`
+添付: `gh-updater.nro`（固定名、約5.1MB）
+SHA256: `c09147d5cbb8d73e0efb18fd9b003ded26a1b66f407b4a7f79c9e4148a815210`

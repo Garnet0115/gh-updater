@@ -19,8 +19,7 @@ them to the SD card, with backup and rollback.*
 - 全ツールの更新チェック（Xボタン、インストールはしない）
 - **自己更新**: gh-updater自身もこのリポジトリのリリースから
   更新できます（下記「自己更新」参照）
-- フォント選択: Noto Sans CJK JP / M PLUS 1p / BIZ UDPGothic /
-  Zen Maru Gothic（OFL）から選べます。自分のフォントファイル
+- フォント: 同梱はNoto Sans CJK JP（OFL）。自分のフォントファイル
   （`sdmc:/switch/gh-updater/font.ttf`）も使えます（下記）
 - 内蔵プリセットは **brewstoreでインストールできないツールだけ**
   です（nx2-flow / S2-Loader / SeedSwap / HEN Switcher）。
@@ -81,28 +80,33 @@ self_repo が不正な値の間だけ「自己更新: 要設定」と表示さ�
 （上下でライブプレビュー、Aで決定。選択は `tools.txt` の
 `# gh-updater: font=<id>` に保存されます）。
 
-同梱フォントはいずれもOFLライセンスです
-（ライセンス文: `tools/licenses/`）。収録文字はASCII・かな・
+同梱フォントはNoto Sans CJK JPのみです（OFLライセンス、
+ライセンス文: `tools/licenses/`）。収録文字はASCII・かな・
 記号に加えてJIS第一水準漢字（2965字）まで広げてあるので、
 GitHubのリポジトリ説明文のような外部テキストの漢字もほぼ
-表示できます（その分、.nroは大きくなっています）:
+表示できます。
 
-- `noto` — Noto Sans CJK JP（標準）
-- `mplus1p` — M PLUS 1p
-- `bizudp` — BIZ UDPGothic（読みやすさ重視）
-- `zenmaru` — Zen Maru Gothic（丸ゴシック）
+- `noto` — Noto Sans CJK JP（標準・同梱）
+- `custom` — 自分のフォントファイル（下記）
+
+v1.0.3まで同梱していたM PLUS 1p / BIZ UDPGothic /
+Zen Maru Gothicは、漢字拡張に伴うサイズ増を避けるため
+v1.0.4で外しました。`tools.txt` に旧フォント名が残っている
+場合は自動でNotoにフォールバックします。UDPなどを使いたい
+場合は、そのフォントファイルをカスタムとして置いてください。
 
 カスタムフォント（`custom`）: 自分のフォントファイルを
 `sdmc:/switch/gh-updater/font.ttf`（`font.otf` / `font.ttc` でも可、
 TTCは最初のフェイス）に置くと選べるようになります。実行時に
 stb_truetypeで描画用データを生成します。ファイルが無い・壊れて
-いる場合は同梱フォントにフォールバックします。
+いる場合はNotoにフォールバックします。
 
 ヒラギノやメイリオUIのような商用フォントは同梱・再配布できない
-ため入っていません。使いたい場合は自分のコピーを上記の場所に
-置いてください（個人利用の範囲で）。
+ため入っていません。BIZ UDPGothicやヒラギノ、メイリオUIなどを
+使いたい場合は自分のコピーを上記の場所に置いてください
+（個人利用の範囲で）。
 
-文字はUIで使うサイズ（26/30/34/38/44/48px）ぴったりで焼き込んで
+文字はUIで使うサイズ（24/28/32/36/42/46px）ぴったりで焼き込んで
 いるので、拡大縮小によるぼやけはありません。
 
 ## 安全設計
@@ -155,9 +159,6 @@ make
 python3 tools/make_font.py
 ```
 
-M PLUS 1p / BIZ UDPGothic / Zen Maru Gothic は `tools/fonts/` に
-無い場合、google/fonts から自動でダウンロードされます。
-
 ホスト側テスト（設定パース、リリース解析、安全判定など）:
 
 ```sh
@@ -172,8 +173,7 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 ## クレジット
 
 - ouncebrew（kaiHEN / libounce / ounce-devkit）
-- 同梱フォント: Noto Sans CJK JP、M PLUS 1p、BIZ UDPGothic、
-  Zen Maru Gothic（いずれもSIL Open Font License 1.1、
+- 同梱フォント: Noto Sans CJK JP（SIL Open Font License 1.1、
   `tools/licenses/` 参照）
 - stb_truetype（Sean Barrett、パブリックドメイン/MIT）
 - 更新対象ツールの作者のみなさん（nx2-flow、S2-Loader、SeedSwap、
@@ -198,8 +198,8 @@ Features:
   with a text-UI fallback if the framebuffer is unavailable
 - Stable / prerelease channel toggle (X), check-all (X)
 - Self-update from this repository's releases
-- Font selection: Noto Sans CJK JP / M PLUS 1p / BIZ UDPGothic /
-  Zen Maru Gothic (all OFL), plus your own custom font file
+- Font: bundled Noto Sans CJK JP (OFL), plus your own custom
+  font file
 - Built-in presets only cover tools that are NOT installable via
   brewstore (nx2-flow / S2-Loader / SeedSwap / HEN Switcher);
   anything you add yourself via search/URL is unrestricted
@@ -221,16 +221,18 @@ screen (live preview, A to confirm). The choice is stored as
 console language decides (Japanese console = Japanese, otherwise
 English); an explicit setting always wins.
 
-Font: pick from "Font settings" on the home screen. Bundled fonts
-are OFL-licensed (licenses in `tools/licenses/`). For a custom
-font, place your own file at
+Font: pick from "Font settings" on the home screen. The bundled
+font is Noto Sans CJK JP (OFL; license in `tools/licenses/`).
+For a custom font, place your own file at
 `sdmc:/switch/gh-updater/font.ttf` (`.otf` / `.ttc` also work;
 first face for TTC) and select "Custom" — glyphs are rendered at
-runtime. Commercial fonts (e.g. Hiragino, Meiryo UI) are not
-bundled; supply your own copy for personal use. The bundled
+runtime. Other typefaces (e.g. BIZ UDPGothic, Hiragino, Meiryo
+UI) are not bundled; supply your own copy for personal use.
+(The M PLUS 1p / BIZ UDPGothic / Zen Maru Gothic bundles were
+dropped in v1.0.4 to keep the .nro small after the charset
+expansion; legacy `font=` values fall back to Noto.) The bundled
 charset covers ASCII, kana, punctuation and all JIS X 0208
 level-1 kanji (2965 chars), so external text such as GitHub
-repository descriptions renders almost completely (at the cost
-of a much larger .nro). Text is baked at
-exactly the sizes the UI draws (26/30/34/38/44/48 px), so there
-is no scaling blur.
+repository descriptions renders almost completely. Text is baked
+at exactly the sizes the UI draws (24/28/32/36/42/46 px), so
+there is no scaling blur.

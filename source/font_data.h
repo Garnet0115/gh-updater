@@ -8,15 +8,9 @@
 
 #include "font_types.h"
 #include "font_noto.h"
-#include "font_mplus1p.h"
-#include "font_bizudp.h"
-#include "font_zenmaru.h"
 
 static const FontDef FONT_DEFS[] = {
     { "noto", "Noto Sans CJK JP", FONT_FACES_noto, (int)(sizeof(FONT_FACES_noto)/sizeof(FONT_FACES_noto[0])) },
-    { "mplus1p", "M PLUS 1p", FONT_FACES_mplus1p, (int)(sizeof(FONT_FACES_mplus1p)/sizeof(FONT_FACES_mplus1p[0])) },
-    { "bizudp", "BIZ UDPGothic", FONT_FACES_bizudp, (int)(sizeof(FONT_FACES_bizudp)/sizeof(FONT_FACES_bizudp[0])) },
-    { "zenmaru", "Zen Maru Gothic", FONT_FACES_zenmaru, (int)(sizeof(FONT_FACES_zenmaru)/sizeof(FONT_FACES_zenmaru[0])) },
 };
 static const uint32_t FONT_CHARSET[] = {
     0x0020,0x0021,0x0022,0x0023,0x0024,0x0025,0x0026,0x0027,0x0028,0x0029,0x002A,0x002B,0x002C,

@@ -178,7 +178,7 @@ static void gui_round_outline(int x, int y, int w, int h, int r,
 // ------------------------------------------------------------- text
 //
 // Fonts: four bundled OFL fonts baked at exactly the pixel sizes
-// drawn here (26/30/34/38/44/48), plus an optional user-supplied
+// drawn here (24/28/32/36/42/46), plus an optional user-supplied
 // custom font rendered at runtime with stb_truetype at the same
 // exact sizes.  Drawing is a 1:1 texel copy with integer pen
 // positions -- no scaling anywhere (v1.0.0 scaled a single 40 px
@@ -414,7 +414,7 @@ static bool load_custom_font(LoadedFace* faces) {
                  path);
         return false;
     }
-    static const int sizes[GUI_FONT_SIZES] = {26, 30, 34, 38, 44, 48};
+    static const int sizes[GUI_FONT_SIZES] = {24, 28, 32, 36, 42, 46};
     for (int i = 0; i < GUI_FONT_SIZES; i++) {
         if (!load_custom_face(&info, sizes[i], &faces[i])) {
             for (int j = 0; j < i; j++)
@@ -653,9 +653,9 @@ static int gui_text_wrap(int x, int y, int size, uint32_t color,
 // Pill badge with centered text. Returns its width.
 static int gui_badge(int x, int y, const char* text, uint32_t bg,
                      uint32_t fg) {
-    int size = 26;
+    int size = 24;
     int w = gui_text_width(text, size) + 36;
-    int h = 42;
+    int h = 40;
     gui_round_rect(x, y, w, h, h / 2, bg);
     gui_text(x + 18, y + (h - size) / 2 - 2, size, fg, text);
     return w;
@@ -666,9 +666,9 @@ static int gui_hint(int x, int y, const char* key, const char* label) {
     int r = 24;
     gui_fill_circle(x + r, y + r, r, COL_CARD_HI);
     gui_round_outline(x, y, r * 2, r * 2, r, COL_LINE);
-    int kw = gui_text_width(key, 26);
-    gui_text(x + r - kw / 2, y + r - 15, 26, COL_TEXT, key);
-    int lw = gui_text(x + r * 2 + 14, y + r - 16, 30, COL_SUB, label);
+    int kw = gui_text_width(key, 24);
+    gui_text(x + r - kw / 2, y + r - 14, 24, COL_TEXT, key);
+    int lw = gui_text(x + r * 2 + 14, y + r - 15, 28, COL_SUB, label);
     return (lw - x) + 44;
 }
 

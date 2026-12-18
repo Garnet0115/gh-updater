@@ -761,23 +761,26 @@ static void self_tool_init(Tool* tool, const char* repo) {
 
 // ---------------------------------------------------------- font choice
 //
-// Bundled fonts are OFL (see tools/licenses/); a user-supplied
-// custom font (font.ttf/.otf/.ttc next to tools.txt) is rendered at
-// runtime and never redistributed.  The choice persists as one
-// setting line in tools.txt, last such line wins:
+// The bundled font is Noto Sans CJK JP (OFL, see tools/licenses/);
+// a user-supplied custom font (font.ttf/.otf/.ttc next to
+// tools.txt) is rendered at runtime and never redistributed.
+// The choice persists as one setting line in tools.txt, last
+// such line wins:
 //
-//   # gh-updater: font=bizudp
+//   # gh-updater: font=custom
 //
-// Ids: noto, mplus1p, bizudp, zenmaru, custom.  Unknown or missing
-// values resolve to the default (noto).
+// Ids: noto, custom.  Unknown or missing values resolve to the
+// default (noto) -- this also covers legacy values naming the
+// bundled fonts removed in v1.0.4 (mplus1p, bizudp, zenmaru),
+// which fall back to noto until the user picks again.
 
 #define FONT_MARKER "# gh-updater: font="
 #define FONT_DEFAULT_ID "noto"
 #define FONT_CUSTOM_ID "custom"
-#define FONT_ID_COUNT 5
+#define FONT_ID_COUNT 2
 
 static const char* const FONT_IDS[FONT_ID_COUNT] = {
-    "noto", "mplus1p", "bizudp", "zenmaru", "custom",
+    "noto", "custom",
 };
 
 // Index of a font id, or -1 when unknown. Case-insensitive.

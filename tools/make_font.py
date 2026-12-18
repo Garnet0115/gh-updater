@@ -13,10 +13,11 @@ Charset (v1.0.4): ASCII printable, hiragana, katakana, Japanese
 punctuation, and all JIS X 0208 level-1 kanji (2965 chars, same
 definition as hen-switcher), so external text such as GitHub
 repository descriptions rarely hits the tofu fallback.  This
-grows the .nro a lot (4 fonts x 6 sizes); that is the accepted
-trade-off for coverage.
+Bundled font is Noto Sans CJK JP only (v1.0.4 dropped the
+M PLUS 1p / BIZ UDPGothic / Zen Maru Gothic bundles to keep
+the .nro near 5 MB; other typefaces go through font.ttf).
 
-Four bundled OFL fonts, each baked at exactly the pixel sizes the GUI
+The bundled OFL font, baked at exactly the pixel sizes the GUI
 draws (SIZES; gui_part.h maps every call site onto one of them), so
 drawing is a 1:1 texel copy with integer pen positions -- no
 draw-time scaling, which is what blurred v1.0.0 text (single 40 px
@@ -34,10 +35,8 @@ Sans at bake time (currently U+2715); codepoints missing from both
 are skipped with a warning and drawn as a hollow box (or, for the
 runtime custom font, taken from the bundled default font).
 
-Font files: Noto Sans CJK JP from the system TTC; M PLUS 1p, BIZ
-UDPGothic and Zen Maru Gothic from tools/fonts/ (downloaded from
-google/fonts, OFL 1.1; licenses in tools/licenses/).  If a file is
-missing the script downloads it from the pinned URL below.
+Font file: Noto Sans CJK JP from the system TTC (OFL 1.1;
+license in tools/licenses/).
 
 Deterministic and re-runnable:
 
@@ -54,7 +53,7 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTCollection, TTFont
 
-SIZES = [26, 30, 34, 38, 44, 48]  # every size the GUI draws
+SIZES = [24, 28, 32, 36, 42, 46]  # every size the GUI draws
 ATLAS_W = 1024
 PADDING = 1
 
@@ -65,17 +64,6 @@ DEJAVU_TTF = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONTS = [
     ("noto", "Noto Sans CJK JP",
      "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0, None),
-    ("mplus1p", "M PLUS 1p", "tools/fonts/MPLUS1p-Regular.ttf", None,
-     "https://github.com/google/fonts/raw/main/ofl/mplus1p/"
-     "MPLUS1p-Regular.ttf"),
-    ("bizudp", "BIZ UDPGothic", "tools/fonts/BIZUDPGothic-Regular.ttf",
-     None,
-     "https://github.com/google/fonts/raw/main/ofl/bizudpgothic/"
-     "BIZUDPGothic-Regular.ttf"),
-    ("zenmaru", "Zen Maru Gothic",
-     "tools/fonts/ZenMaruGothic-Regular.ttf", None,
-     "https://github.com/google/fonts/raw/main/ofl/zenmarugothic/"
-     "ZenMaruGothic-Regular.ttf"),
 ]
 
 JP_PUNCTUATION = "。、・「」『』（）【】：；！？〜…→←↑↓●○★✓✕＋−／＼｜＠＃％＆＊＝＜＞"

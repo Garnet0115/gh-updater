@@ -128,7 +128,7 @@ static const char* DEFAULT_CONFIG =
     "# Minus button toggles it and appends a new line; last wins.\n"
     "# gh-updater: start=github\n"
     "#\n"
-    "# Font: noto (default), mplus1p, bizudp, zenmaru, or custom.\n"
+    "# Font: noto (default) or custom (your font.ttf).\n"
     "# The home screen's font picker appends a new line; last wins.\n"
     "# custom renders sdmc:/switch/gh-updater/font.ttf (or .otf/.ttc)\n"
     "# supplied by you; bundled fonts are OFL-licensed.\n"
@@ -1826,26 +1826,26 @@ static void gui_topbar(int tab) {
     gui_draw_background();
     // Logo mark.
     gui_round_rect(72, 52, 72, 72, 18, COL_ACCENT);
-    gui_text(72 + 17, 52 + 10, 44, COL_WHITE, "↓");
-    gui_text(168, 58, 48, COL_TEXT, "gh-updater");
-    gui_text(172, 118, 26, COL_FAINT, "GitHub release updater");
+    gui_text(72 + 17, 52 + 10, 42, COL_WHITE, "↓");
+    gui_text(168, 58, 46, COL_TEXT, "gh-updater");
+    gui_text(172, 118, 24, COL_FAINT, "GitHub release updater");
     char ver[64];
     snprintf(ver, sizeof(ver), "v%s", UPDATER_VERSION);
-    int vw = gui_text_width(ver, 26);
-    gui_text(GUI_W - 72 - vw, 66, 26, COL_SUB, ver);
+    int vw = gui_text_width(ver, 24);
+    gui_text(GUI_W - 72 - vw, 66, 24, COL_SUB, ver);
 
     const char* tabs[3] = { "GitHub", T(STR_002), T(STR_003) };
     int x = 72;
     int y = 168;
     for (int i = 0; i < 3; i++) {
-        int w = gui_text_width(tabs[i], 30) + 64;
+        int w = gui_text_width(tabs[i], 28) + 64;
         if (i == 1)
             w += 56; // room for the count badge
         bool active = i == tab;
         gui_round_rect(x, y, w, 64, 32, active ? COL_CARD_HI : COL_CARD);
         if (active)
             gui_round_outline(x, y, w, 64, 30, COL_ACCENT2);
-        gui_text(x + 32, y + 15, 30, active ? COL_TEXT : COL_SUB, tabs[i]);
+        gui_text(x + 32, y + 15, 28, active ? COL_TEXT : COL_SUB, tabs[i]);
         if (i == 1) {
             char count[32];
             int updates = gui_updates_known();
@@ -1853,17 +1853,17 @@ static void gui_topbar(int tab) {
                 snprintf(count, sizeof(count), "%d", updates);
             else
                 snprintf(count, sizeof(count), "%d", g_tool_count);
-            int bw = gui_text_width(count, 26) + 28;
+            int bw = gui_text_width(count, 24) + 28;
             int bx = x + w - bw - 14;
             gui_round_rect(bx, y + 12, bw, 40, 20,
                            updates > 0 ? COL_GREEN : COL_LINE);
-            gui_text(bx + 14, y + 16, 26,
+            gui_text(bx + 14, y + 16, 24,
                      updates > 0 ? COL_BLACK : COL_SUB, count);
         }
         x += w + 20;
     }
-    gui_text(GUI_W - 72 - gui_text_width(T(STR_004), 26),
-             y + 16, 26, COL_FAINT, T(STR_004));
+    gui_text(GUI_W - 72 - gui_text_width(T(STR_004), 24),
+             y + 16, 24, COL_FAINT, T(STR_004));
 }
 
 static void gui_footer(const char* hints[][2], int count) {
@@ -1883,7 +1883,7 @@ void gui_render_status(void) {
     int px = (GUI_W - pw) / 2, py = 300;
     gui_round_rect(px, py, pw, ph, 26, COL_CARD);
     gui_round_outline(px, py, pw, ph, 26, COL_LINE);
-    gui_text_wrap(px + 56, py + 48, 30, COL_TEXT, g_status_text,
+    gui_text_wrap(px + 56, py + 48, 28, COL_TEXT, g_status_text,
                   pw - 112, 46, 8);
     if (g_progress_total > 0 && g_progress_done >= 0) {
         int pct = (int)(g_progress_done * 100 / g_progress_total);
@@ -1908,12 +1908,12 @@ void gui_render_status(void) {
         else
             snprintf(line, sizeof(line), "%d%%  %.1f / %.1f MB",
                      pct, mb_done, mb_total);
-        gui_text(bx, by + 44, 30, COL_SUB, line);
+        gui_text(bx, by + 44, 28, COL_SUB, line);
     } else if (g_progress_done > 0) {
         char line[128];
         snprintf(line, sizeof(line), "%.1f MB",
                  g_progress_done / 1048576.0);
-        gui_text(px + 56, py + ph - 100, 30, COL_SUB, line);
+        gui_text(px + 56, py + ph - 100, 28, COL_SUB, line);
     }
     gui_end();
 }
@@ -2018,13 +2018,13 @@ static void gui_message(const char* title, const char* body) {
         int px = (GUI_W - pw) / 2, py = 320;
         gui_round_rect(px, py, pw, ph, 26, COL_CARD);
         gui_round_outline(px, py, pw, ph, 26, COL_LINE);
-        gui_text(px + 56, py + 44, 38, COL_TEXT, title);
-        gui_text_wrap(px + 56, py + 124, 30, COL_SUB, body,
-                      pw - 112, 48, 7);
+        gui_text(px + 56, py + 44, 36, COL_TEXT, title);
+        gui_text_wrap(px + 56, py + 124, 28, COL_SUB, body,
+                      pw - 112, 44, 7);
         gui_round_rect(px + pw - 280, py + ph - 104, 224, 64, 32,
                        COL_ACCENT);
-        int tw = gui_text_width("OK", 30);
-        gui_text(px + pw - 280 + (224 - tw) / 2, py + ph - 89, 30,
+        int tw = gui_text_width("OK", 28);
+        gui_text(px + pw - 280 + (224 - tw) / 2, py + ph - 89, 28,
                  COL_WHITE, "OK");
         gui_end();
     }
@@ -2052,16 +2052,16 @@ static bool gui_confirm(const char* title, const char* body,
         gui_topbar(0);
         gui_round_rect(px, py, pw, ph, 26, COL_CARD);
         gui_round_outline(px, py, pw, ph, 26, COL_LINE);
-        gui_text(px + 56, py + 44, 38, COL_TEXT, title);
-        gui_text_wrap(px + 56, py + 124, 30, COL_SUB, body,
-                      pw - 112, 48, 7);
+        gui_text(px + 56, py + 44, 36, COL_TEXT, title);
+        gui_text_wrap(px + 56, py + 124, 28, COL_SUB, body,
+                      pw - 112, 44, 7);
         gui_round_rect(cancel_x, btn_y, 264, 72, 34, COL_CARD_HI);
-        int cw = gui_text_width(T(STR_005), 30);
-        gui_text(cancel_x + (264 - cw) / 2, btn_y + 18, 30,
+        int cw = gui_text_width(T(STR_005), 28);
+        gui_text(cancel_x + (264 - cw) / 2, btn_y + 18, 28,
                  COL_TEXT, T(STR_005));
         gui_round_rect(ok_x, btn_y, 264, 72, 34, COL_ACCENT);
-        int ow = gui_text_width(ok_label, 30);
-        gui_text(ok_x + (264 - ow) / 2, btn_y + 18, 30,
+        int ow = gui_text_width(ok_label, 28);
+        gui_text(ok_x + (264 - ow) / 2, btn_y + 18, 28,
                  COL_WHITE, ok_label);
         gui_end();
     }
@@ -2276,13 +2276,13 @@ static bool gui_keyboard(const char* title, const char* initial,
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_text(72, 272, 44, COL_TEXT, title);
+        gui_text(72, 272, 42, COL_TEXT, title);
         // Input field.
         gui_round_rect(72, 340, GUI_W - 144, 76, 20, COL_CARD);
         gui_round_outline(72, 340, GUI_W - 144, 76, 20, COL_ACCENT2);
-        gui_text_clip(104, 358, 38, COL_TEXT, buf[0] ? buf : " ",
+        gui_text_clip(104, 358, 36, COL_TEXT, buf[0] ? buf : " ",
                       GUI_W - 240);
-        int tw = gui_text_width(buf, 38);
+        int tw = gui_text_width(buf, 36);
         if (tw < GUI_W - 280)
             gui_fill_rect(104 + tw + 4, 356, 3, 44, COL_ACCENT2);
         // Keys.
@@ -2296,8 +2296,8 @@ static bool gui_keyboard(const char* title, const char* initial,
                 gui_round_rect(x, y, kw, kh, 16,
                                focus ? COL_ACCENT : COL_CARD);
                 char key[2] = { rows[r][c], '\0' };
-                int w = gui_text_width(key, 34);
-                gui_text(x + (kw - w) / 2, y + 22, 34,
+                int w = gui_text_width(key, 32);
+                gui_text(x + (kw - w) / 2, y + 22, 32,
                          focus ? COL_WHITE : COL_TEXT, key);
             }
         }
@@ -2310,8 +2310,8 @@ static bool gui_keyboard(const char* title, const char* initial,
             gui_round_rect(x, ay, aw, kh, 16,
                            focus ? COL_ACCENT
                                  : active_shift ? COL_CARD_HI : COL_CARD);
-            int w = gui_text_width(actions[c], 30);
-            gui_text(x + (aw - w) / 2, ay + 24, 30,
+            int w = gui_text_width(actions[c], 28);
+            gui_text(x + (aw - w) / 2, ay + 24, 28,
                      focus ? COL_WHITE : COL_TEXT, actions[c]);
         }
         const char* hints[][2] = {
@@ -2725,13 +2725,13 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_text(72, 272, 44, COL_TEXT, T(STR_024));
+        gui_text(72, 272, 42, COL_TEXT, T(STR_024));
         int px = 72, py = 356, pw = GUI_W - 144, ph = 560;
         gui_round_rect(px, py, pw, ph, 26, COL_CARD);
         gui_round_outline(px, py, pw, ph, 26, COL_LINE);
         int tx = px + 52, ty = py + 40;
-        gui_text(tx, ty, 44, COL_TEXT, name);
-        int bx = tx + gui_text_width(name, 44) + 28;
+        gui_text(tx, ty, 42, COL_TEXT, name);
+        int bx = tx + gui_text_width(name, 42) + 28;
         bx += gui_badge(bx, ty + 2,
                         rel->prerelease ? T(STR_025) : T(STR_026),
                         rel->prerelease ? COL_AMBER : COL_GREEN,
@@ -2740,28 +2740,28 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
         char line[1024];
         snprintf(line, sizeof(line), "%s  /  %s", ctx->repo,
                  rel->tag);
-        gui_text(tx, ty, 30, COL_SUB, line);
+        gui_text(tx, ty, 28, COL_SUB, line);
         ty += 58;
         snprintf(line, sizeof(line), T(STR_027), asset->name);
-        gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
+        gui_text_clip(tx, ty, 28, COL_TEXT, line, pw - 104);
         ty += 58;
         if (is_zip) {
             snprintf(line, sizeof(line), T(STR_028),
                      allow_csv);
-            gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
+            gui_text_clip(tx, ty, 28, COL_TEXT, line, pw - 104);
             ty += 58;
             if (require[0]) {
                 snprintf(line, sizeof(line), T(STR_029),
                          require);
-                gui_text_clip(tx, ty, 30, COL_SUB, line, pw - 104);
+                gui_text_clip(tx, ty, 28, COL_SUB, line, pw - 104);
                 ty += 54;
             }
-            gui_text_wrap(tx, ty, 30, COL_AMBER, zip_note,
-                          pw - 104, 44, 3);
+            gui_text_wrap(tx, ty, 28, COL_AMBER, zip_note,
+                          pw - 104, 42, 3);
         } else {
             snprintf(line, sizeof(line), T(STR_030),
                      target);
-            gui_text_clip(tx, ty, 30, COL_TEXT, line, pw - 104);
+            gui_text_clip(tx, ty, 28, COL_TEXT, line, pw - 104);
         }
         const char* hints[][2] = {
             { "A", T(STR_031) }, { "Y", T(STR_032) },
@@ -2828,15 +2828,15 @@ static bool add_asset_screen(AddContext* ctx) {
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_text(72, 272, 44, COL_TEXT, T(STR_036));
+        gui_text(72, 272, 42, COL_TEXT, T(STR_036));
         char sub[512];
         snprintf(sub, sizeof(sub), "%s  /  %s%s", ctx->repo,
                  rel->tag, rel->prerelease ? T(STR_037) : "");
-        gui_text(72, 336, 30, COL_SUB, sub);
+        gui_text(72, 336, 28, COL_SUB, sub);
         char relpos[128];
         snprintf(relpos, sizeof(relpos), T(STR_038),
                  ctx->release_index + 1, ctx->release_count);
-        gui_text(GUI_W - 72 - gui_text_width(relpos, 26), 340, 26,
+        gui_text(GUI_W - 72 - gui_text_width(relpos, 24), 340, 24,
                  COL_FAINT, relpos);
         const int list_y = 470, row_h = 92;
         int first = selected >= 6 ? selected - 5 : 0;
@@ -2851,7 +2851,7 @@ static bool add_asset_screen(AddContext* ctx) {
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text_clip(116, y + 20, 34,
+            gui_text_clip(116, y + 20, 32,
                           kind == ASSET_KIND_OTHER ? COL_FAINT
                                                    : COL_TEXT,
                           asset->name, 1180);
@@ -2868,10 +2868,10 @@ static bool add_asset_screen(AddContext* ctx) {
                          asset->size / 1048576.0);
             else
                 snprintf(size, sizeof(size), "-");
-            gui_text(GUI_W - 72 - 200, y + 24, 30, COL_SUB, size);
+            gui_text(GUI_W - 72 - 200, y + 24, 28, COL_SUB, size);
         }
         if (rel->asset_count == 0)
-            gui_text(72, list_y + 20, 34, COL_SUB,
+            gui_text(72, list_y + 20, 32, COL_SUB,
                      T(STR_040));
         const char* hints[][2] = {
             { "A", T(STR_041) }, { "L/R", T(STR_042) },
@@ -3044,12 +3044,12 @@ static bool search_flow(void) {
             gui_topbar(0);
             char title[512];
             snprintf(title, sizeof(title), T(STR_059), query);
-            gui_text_clip(72, 272, 44, COL_TEXT, title,
+            gui_text_clip(72, 272, 42, COL_TEXT, title,
                           GUI_W - 144);
             char sub[128];
             snprintf(sub, sizeof(sub), T(STR_060),
                      result_count);
-            gui_text(72, 340, 30, COL_SUB, sub);
+            gui_text(72, 340, 28, COL_SUB, sub);
             const int list_y = 430, row_h = 104;
             int first = selected >= 5 ? selected - 4 : 0;
             for (int i = first;
@@ -3062,7 +3062,7 @@ static bool search_flow(void) {
                 if (focus)
                     gui_round_outline(72, y, GUI_W - 144,
                                       row_h - 14, 20, COL_ACCENT2);
-                gui_text_clip(116, y + 14, 34, COL_TEXT,
+                gui_text_clip(116, y + 14, 32, COL_TEXT,
                               repo->full_name, 1050);
                 char meta[256];
                 snprintf(meta, sizeof(meta), "★ %ld%s%s",
@@ -3070,10 +3070,10 @@ static bool search_flow(void) {
                          repo->language[0] ? "  " : "",
                          repo->language);
                 gui_text(GUI_W - 72 - 44 -
-                         gui_text_width(meta, 30), y + 18, 30,
+                         gui_text_width(meta, 28), y + 18, 28,
                          COL_AMBER, meta);
                 if (repo->description[0])
-                    gui_text_clip(116, y + 58, 26, COL_SUB,
+                    gui_text_clip(116, y + 58, 24, COL_SUB,
                                   repo->description,
                                   GUI_W - 144 - 88);
                 if (find_tool_by_repo(repo->full_name) >= 0)
@@ -3087,7 +3087,7 @@ static bool search_flow(void) {
                               COL_BLACK);
             }
             if (result_count == 0)
-                gui_text(72, list_y + 20, 34, COL_SUB,
+                gui_text(72, list_y + 20, 32, COL_SUB,
                          T(STR_063));
             const char* hints[][2] = {
                 { "A", T(STR_024) },
@@ -3178,10 +3178,10 @@ static int bookmarks_screen(int* open_tool) {
         if (!gui_begin())
             continue;
         gui_topbar(2);
-        gui_text(72, 272, 44, COL_TEXT, T(STR_003));
+        gui_text(72, 272, 42, COL_TEXT, T(STR_003));
         char sub[128];
         snprintf(sub, sizeof(sub), T(STR_068), g_bookmark_count);
-        gui_text(72, 340, 30, COL_SUB, sub);
+        gui_text(72, 340, 28, COL_SUB, sub);
         const int list_y = 430, row_h = 104;
         int first = selected >= 5 ? selected - 4 : 0;
         for (int i = first;
@@ -3194,10 +3194,10 @@ static int bookmarks_screen(int* open_tool) {
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text(116, y + 14, 34, COL_AMBER, "★");
-            gui_text_clip(176, y + 14, 34, COL_TEXT, bm->name,
+            gui_text(116, y + 14, 32, COL_AMBER, "★");
+            gui_text_clip(176, y + 14, 32, COL_TEXT, bm->name,
                           1000);
-            gui_text_clip(176, y + 58, 26, COL_SUB, bm->repo,
+            gui_text_clip(176, y + 58, 24, COL_SUB, bm->repo,
                           1000);
             if (find_tool_by_repo(bm->repo) >= 0)
                 gui_badge(GUI_W - 72 - 300, y + 26, T(STR_061),
@@ -3207,7 +3207,7 @@ static int bookmarks_screen(int* open_tool) {
                           COL_LINE, COL_SUB);
         }
         if (g_bookmark_count == 0) {
-            gui_text(72, list_y + 20, 34, COL_SUB,
+            gui_text(72, list_y + 20, 32, COL_SUB,
                      T(STR_070));
         }
         const char* hints[][2] = {
@@ -3224,7 +3224,7 @@ static int bookmarks_screen(int* open_tool) {
 
 // ------------------------------------------------------------ font picker
 //
-// Bundled OFL fonts plus an optional user-supplied custom font
+// Bundled Noto Sans CJK JP plus an optional user-supplied custom font
 // (font.ttf/.otf/.ttc next to tools.txt, rendered at runtime with
 // stb_truetype; proprietary fonts are never bundled).  Moving the
 // selection applies the font immediately as a live preview; A
@@ -3232,12 +3232,10 @@ static int bookmarks_screen(int* open_tool) {
 // B reverts to the font in use when the picker opened.
 static void font_picker_screen(void) {
     const char* names[FONT_ID_COUNT] = {
-        "Noto Sans CJK JP", "M PLUS 1p", "BIZ UDPGothic",
-        "Zen Maru Gothic", T(STR_073),
+        "Noto Sans CJK JP", T(STR_073),
     };
     const char* subs[FONT_ID_COUNT] = {
-        T(STR_074), T(STR_075), T(STR_076),
-        T(STR_077), T(STR_078),
+        T(STR_074), T(STR_078),
     };
     int original = g_font_index;
     int selected = original;
@@ -3303,8 +3301,8 @@ static void font_picker_screen(void) {
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_text(72, 228, 44, COL_TEXT, T(STR_082));
-        gui_text(72, 292, 30, COL_SUB,
+        gui_text(72, 228, 42, COL_TEXT, T(STR_082));
+        gui_text(72, 292, 28, COL_SUB,
                  T(STR_083));
         for (int i = 0; i < FONT_ID_COUNT; i++) {
             int y = list_y + i * row_h;
@@ -3316,13 +3314,13 @@ static void font_picker_screen(void) {
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text(116, y + 12, 34,
+            gui_text(116, y + 12, 32,
                      unavailable ? COL_FAINT : COL_TEXT, names[i]);
-            gui_text(116, y + 54, 26, COL_SUB,
+            gui_text(116, y + 54, 24, COL_SUB,
                      unavailable
                          ? T(STR_084)
                          : subs[i]);
-            gui_text(GUI_W - 72 - 720, y + 26, 34,
+            gui_text(GUI_W - 72 - 720, y + 26, 32,
                      unavailable ? COL_FAINT : COL_SUB,
                      T(STR_085));
             if (i == original)
@@ -3390,8 +3388,8 @@ static void language_picker_screen(void) {
         if (!gui_begin())
             continue;
         gui_topbar(0);
-        gui_text(72, 228, 44, COL_TEXT, T(STR_155));
-        gui_text(72, 292, 30, COL_SUB, T(STR_157));
+        gui_text(72, 228, 42, COL_TEXT, T(STR_155));
+        gui_text(72, 292, 28, COL_SUB, T(STR_157));
         const char* names[2] = { T(STR_158), T(STR_159) };
         for (int i = 0; i < 2; i++) {
             int y = list_y + i * row_h;
@@ -3401,8 +3399,8 @@ static void language_picker_screen(void) {
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text(116, y + 12, 34, COL_TEXT, names[i]);
-            gui_text(116, y + 54, 26, COL_SUB,
+            gui_text(116, y + 12, 32, COL_TEXT, names[i]);
+            gui_text(116, y + 54, 24, COL_SUB,
                      i == 0 ? T(STR_090) : "Search GitHub");
             if (i == original)
                 gui_badge(GUI_W - 72 - 220, y + 24, T(STR_086),
@@ -3523,8 +3521,8 @@ static int home_screen(int* open_tool) {
             if (focus)
                 gui_round_outline(72, y, 1080, row_h - 16, 24,
                                   COL_ACCENT2);
-            gui_text(124, y + 10, 38, COL_TEXT, actions[i].title);
-            gui_text(124, y + 54, 26, COL_SUB, actions[i].sub);
+            gui_text(124, y + 10, 36, COL_TEXT, actions[i].title);
+            gui_text(124, y + 54, 24, COL_SUB, actions[i].sub);
             if (i == 2) {
                 int updates = gui_updates_known();
                 char badge[96];
@@ -3536,7 +3534,7 @@ static int home_screen(int* open_tool) {
                 else
                     snprintf(badge, sizeof(badge), T(STR_099),
                              g_tool_count);
-                int bw = gui_text_width(badge, 26) + 36;
+                int bw = gui_text_width(badge, 24) + 36;
                 gui_badge(72 + 1080 - bw - 28, y + 24, badge,
                           updates > 0 ? COL_GREEN : COL_LINE,
                           updates > 0 ? COL_BLACK : COL_SUB);
@@ -3545,17 +3543,17 @@ static int home_screen(int* open_tool) {
                 char badge[64];
                 snprintf(badge, sizeof(badge), T(STR_068),
                          g_bookmark_count);
-                int bw = gui_text_width(badge, 26) + 36;
+                int bw = gui_text_width(badge, 24) + 36;
                 gui_badge(72 + 1080 - bw - 28, y + 24, badge,
                           COL_LINE, COL_SUB);
             }
         }
         // Right column: bookmark shortcuts / guide.
         int rx = 1212, rw = GUI_W - 72 - rx;
-        gui_text(rx, list_y - 6, 30, COL_SUB, T(STR_003));
+        gui_text(rx, list_y - 6, 28, COL_SUB, T(STR_003));
         if (g_bookmark_count == 0) {
             gui_round_rect(rx, list_y + 48, rw, 300, 26, COL_CARD);
-            gui_text_wrap(rx + 36, list_y + 84, 30, COL_SUB,
+            gui_text_wrap(rx + 36, list_y + 84, 28, COL_SUB,
                           T(STR_100),
                           rw - 72, 46, 6);
         } else {
@@ -3569,15 +3567,15 @@ static int home_screen(int* open_tool) {
                 if (focus)
                     gui_round_outline(rx, y, rw, row_h - 16, 24,
                                       COL_ACCENT2);
-                gui_text(rx + 36, y + 14, 34, COL_AMBER, "★");
-                gui_text_clip(rx + 92, y + 14, 34, COL_TEXT,
+                gui_text(rx + 36, y + 14, 32, COL_AMBER, "★");
+                gui_text_clip(rx + 92, y + 14, 32, COL_TEXT,
                               bm->name, rw - 130);
-                gui_text_clip(rx + 92, y + 56, 26, COL_SUB,
+                gui_text_clip(rx + 92, y + 56, 24, COL_SUB,
                               bm->repo, rw - 130);
             }
         }
         if (g_notice[0])
-            gui_text_clip(72, GUI_H - 176, 30, COL_AMBER, g_notice,
+            gui_text_clip(72, GUI_H - 176, 28, COL_AMBER, g_notice,
                           GUI_W - 144);
         const char* hints[][2] = {
             { "A", T(STR_101) },
@@ -3698,7 +3696,7 @@ static int tools_screen(int* selected_io, int* open_tool) {
         if (!gui_begin())
             continue;
         gui_topbar(1);
-        gui_text(72, 272 - 44, 30, COL_FAINT, ""); // spacing anchor
+        gui_text(72, 272 - 44, 28, COL_FAINT, ""); // spacing anchor
         const int list_y = 300, row_h = 118;
         int first = selected >= 5 ? selected - 4 : 0;
         for (int i = first; i < g_tool_count && i < first + 5; i++) {
@@ -3720,23 +3718,23 @@ static int tools_screen(int* selected_io, int* open_tool) {
             (void)cp;
             snprintf(initial, sizeof(initial), "%.*s",
                      (int)(p - tool->name), tool->name);
-            int iw = gui_text_width(initial, 34);
-            gui_text(104 + (66 - iw) / 2, y + 30, 34, COL_WHITE,
+            int iw = gui_text_width(initial, 32);
+            gui_text(104 + (66 - iw) / 2, y + 30, 32, COL_WHITE,
                      initial);
-            gui_text_clip(204, y + 14, 38, COL_TEXT, tool->name,
+            gui_text_clip(204, y + 14, 36, COL_TEXT, tool->name,
                           620);
-            gui_text_clip(204, y + 60, 26, COL_FAINT, tool->repo,
+            gui_text_clip(204, y + 60, 24, COL_FAINT, tool->repo,
                           620);
             char vers[256];
             snprintf(vers, sizeof(vers), "%s  →  %s",
                      tool->installed[0] ? tool->installed : "?",
                      target->found ? target->ver
                                    : target->known ? T(STR_115) : "?");
-            gui_text(880, y + 30, 34, COL_TEXT, vers);
+            gui_text(880, y + 30, 32, COL_TEXT, vers);
             tool_badges(tool, 1330, y + 30);
         }
         if (g_notice[0])
-            gui_text_clip(72, GUI_H - 176, 30, COL_AMBER, g_notice,
+            gui_text_clip(72, GUI_H - 176, 28, COL_AMBER, g_notice,
                           GUI_W - 144);
         const char* hints[][2] = {
             { "A", T(STR_101) },
@@ -3899,10 +3897,10 @@ static bool tool_detail_gui(Tool* tool) {
         int px = 72, py = 300, pw = GUI_W - 144;
         gui_round_rect(px, py, pw, 300, 26, COL_CARD);
         gui_round_outline(px, py, pw, 300, 26, COL_LINE);
-        gui_text(px + 52, py + 36, 48, COL_TEXT, tool->name);
+        gui_text(px + 52, py + 36, 46, COL_TEXT, tool->name);
         tool_badges(tool, px + 52 +
-                    gui_text_width(tool->name, 48) + 36, py + 48);
-        gui_text(px + 52, py + 116, 30, COL_SUB, tool->repo);
+                    gui_text_width(tool->name, 46) + 36, py + 48);
+        gui_text(px + 52, py + 116, 28, COL_SUB, tool->repo);
         // Version columns.
         struct { const char* label; const char* value; } cols[3];
         char installed_buf[128], target_buf[128];
@@ -3921,13 +3919,13 @@ static bool tool_detail_gui(Tool* tool) {
                                             : T(STR_115);
         for (int i = 0; i < 3; i++) {
             int cx = px + 52 + i * 560;
-            gui_text(cx, py + 180, 26, COL_FAINT, cols[i].label);
-            gui_text_clip(cx, py + 220, 44, COL_TEXT, cols[i].value,
+            gui_text(cx, py + 180, 24, COL_FAINT, cols[i].label);
+            gui_text_clip(cx, py + 220, 42, COL_TEXT, cols[i].value,
                           520);
         }
         int ty = py + 340;
         if (tool->is_self && !tool->self_configured) {
-            gui_text_wrap(px + 8, ty, 30, COL_AMBER,
+            gui_text_wrap(px + 8, ty, 28, COL_AMBER,
                           T(STR_148),
                           pw - 16, 46, 4);
             ty += 200;
@@ -3935,30 +3933,30 @@ static bool tool_detail_gui(Tool* tool) {
             char line[640];
             snprintf(line, sizeof(line), T(STR_027),
                      target->asset_name);
-            gui_text_clip(px + 8, ty, 30, COL_SUB, line, pw - 16);
+            gui_text_clip(px + 8, ty, 28, COL_SUB, line, pw - 16);
             ty += 56;
             if (tool->channel_pre)
-                gui_text(px + 8, ty, 30, COL_AMBER,
+                gui_text(px + 8, ty, 28, COL_AMBER,
                          T(STR_149));
             else if (tool->installed[0] &&
                      version_cmp(target->ver, tool->installed) < 0)
-                gui_text(px + 8, ty, 30, COL_AMBER,
+                gui_text(px + 8, ty, 28, COL_AMBER,
                          T(STR_150));
             else if (tool->installed[0] &&
                      strcmp(tool->installed, target->ver) == 0)
-                gui_text(px + 8, ty, 30, COL_SUB,
+                gui_text(px + 8, ty, 28, COL_SUB,
                          T(STR_151));
             ty += 56;
         } else if (target->known) {
-            gui_text(px + 8, ty, 30, COL_SUB,
+            gui_text(px + 8, ty, 28, COL_SUB,
                      tool->channel_pre
                          ? T(STR_152)
                          : T(STR_153));
             ty += 56;
         }
         if (g_notice[0])
-            gui_text_wrap(px + 8, ty + 8, 30, COL_AMBER, g_notice,
-                          pw - 16, 44, 3);
+            gui_text_wrap(px + 8, ty + 8, 28, COL_AMBER, g_notice,
+                          pw - 16, 42, 3);
         const char* hints[][2] = {
             { "A", T(STR_141) },
             { "X", T(STR_154) },
