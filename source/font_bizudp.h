@@ -7,17 +7,20 @@
 #define FONT_BIZUDP_H
 
 #include "font_types.h"
-#include "font_bizudp_26_30.h"
-#include "font_bizudp_34_38.h"
-#include "font_bizudp_44_48.h"
+#include "font_bizudp_26.h"
+#include "font_bizudp_30.h"
+#include "font_bizudp_34.h"
+#include "font_bizudp_38.h"
+#include "font_bizudp_44.h"
+#include "font_bizudp_48.h"
 
 static const FontFaceDef FONT_FACES_bizudp[] = {
-    { 26, 23, FONT_GLYPHS_bizudp_26, (int)(sizeof(FONT_GLYPHS_bizudp_26)/sizeof(FONT_GLYPHS_bizudp_26[0])), 1024, 308, FONT_ATLAS_bizudp_26, 61208, 157696 },
-    { 30, 27, FONT_GLYPHS_bizudp_30, (int)(sizeof(FONT_GLYPHS_bizudp_30)/sizeof(FONT_GLYPHS_bizudp_30[0])), 1024, 415, FONT_ATLAS_bizudp_30, 72031, 212480 },
-    { 34, 31, FONT_GLYPHS_bizudp_34, (int)(sizeof(FONT_GLYPHS_bizudp_34)/sizeof(FONT_GLYPHS_bizudp_34[0])), 1024, 521, FONT_ATLAS_bizudp_34, 83506, 266752 },
-    { 38, 34, FONT_GLYPHS_bizudp_38, (int)(sizeof(FONT_GLYPHS_bizudp_38)/sizeof(FONT_GLYPHS_bizudp_38[0])), 1024, 637, FONT_ATLAS_bizudp_38, 95196, 326144 },
-    { 44, 40, FONT_GLYPHS_bizudp_44, (int)(sizeof(FONT_GLYPHS_bizudp_44)/sizeof(FONT_GLYPHS_bizudp_44[0])), 1024, 837, FONT_ATLAS_bizudp_44, 110983, 428544 },
-    { 48, 43, FONT_GLYPHS_bizudp_48, (int)(sizeof(FONT_GLYPHS_bizudp_48)/sizeof(FONT_GLYPHS_bizudp_48[0])), 1024, 1000, FONT_ATLAS_bizudp_48, 122708, 512000 },
+    { 26, 23, FONT_GLYPHS_bizudp_26, (int)(sizeof(FONT_GLYPHS_bizudp_26)/sizeof(FONT_GLYPHS_bizudp_26[0])), 1024, 2089, FONT_ATLAS_bizudp_26, 482343, 1069568 },
+    { 30, 27, FONT_GLYPHS_bizudp_30, (int)(sizeof(FONT_GLYPHS_bizudp_30)/sizeof(FONT_GLYPHS_bizudp_30[0])), 1024, 2828, FONT_ATLAS_bizudp_30, 565742, 1447936 },
+    { 34, 31, FONT_GLYPHS_bizudp_34, (int)(sizeof(FONT_GLYPHS_bizudp_34)/sizeof(FONT_GLYPHS_bizudp_34[0])), 1024, 3548, FONT_ATLAS_bizudp_34, 648751, 1816576 },
+    { 38, 34, FONT_GLYPHS_bizudp_38, (int)(sizeof(FONT_GLYPHS_bizudp_38)/sizeof(FONT_GLYPHS_bizudp_38[0])), 1024, 4432, FONT_ATLAS_bizudp_38, 746771, 2269184 },
+    { 44, 40, FONT_GLYPHS_bizudp_44, (int)(sizeof(FONT_GLYPHS_bizudp_44)/sizeof(FONT_GLYPHS_bizudp_44[0])), 1024, 5812, FONT_ATLAS_bizudp_44, 864193, 2975744 },
+    { 48, 43, FONT_GLYPHS_bizudp_48, (int)(sizeof(FONT_GLYPHS_bizudp_48)/sizeof(FONT_GLYPHS_bizudp_48[0])), 1024, 6941, FONT_ATLAS_bizudp_48, 950473, 3553792 },
 };
 
 #endif /* FONT_BIZUDP_H */

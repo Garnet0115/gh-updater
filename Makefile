@@ -21,7 +21,7 @@ BUILD		:=	build
 SOURCES		:=	source
 APP_TITLE	:=	GitHub updater
 APP_AUTHOR	:=	Muse feat.Garnet
-APP_VERSION	:=	1.0.3
+APP_VERSION	:=	1.0.4
 
 DEVKITA64	:=	$(DEVKITPRO)/devkitA64
 PREFIX		:=	$(DEVKITA64)/bin/aarch64-none-elf-

@@ -7,17 +7,20 @@
 #define FONT_MPLUS1P_H
 
 #include "font_types.h"
-#include "font_mplus1p_26_30.h"
-#include "font_mplus1p_34_38.h"
-#include "font_mplus1p_44_48.h"
+#include "font_mplus1p_26.h"
+#include "font_mplus1p_30.h"
+#include "font_mplus1p_34.h"
+#include "font_mplus1p_38.h"
+#include "font_mplus1p_44.h"
+#include "font_mplus1p_48.h"
 
 static const FontFaceDef FONT_FACES_mplus1p[] = {
-    { 26, 23, FONT_GLYPHS_mplus1p_26, (int)(sizeof(FONT_GLYPHS_mplus1p_26)/sizeof(FONT_GLYPHS_mplus1p_26[0])), 1024, 303, FONT_ATLAS_mplus1p_26, 64642, 155136 },
-    { 30, 27, FONT_GLYPHS_mplus1p_30, (int)(sizeof(FONT_GLYPHS_mplus1p_30)/sizeof(FONT_GLYPHS_mplus1p_30[0])), 1024, 383, FONT_ATLAS_mplus1p_30, 76390, 196096 },
-    { 34, 31, FONT_GLYPHS_mplus1p_34, (int)(sizeof(FONT_GLYPHS_mplus1p_34)/sizeof(FONT_GLYPHS_mplus1p_34[0])), 1024, 486, FONT_ATLAS_mplus1p_34, 87348, 248832 },
-    { 38, 34, FONT_GLYPHS_mplus1p_38, (int)(sizeof(FONT_GLYPHS_mplus1p_38)/sizeof(FONT_GLYPHS_mplus1p_38[0])), 1024, 607, FONT_ATLAS_mplus1p_38, 98539, 310784 },
-    { 44, 40, FONT_GLYPHS_mplus1p_44, (int)(sizeof(FONT_GLYPHS_mplus1p_44)/sizeof(FONT_GLYPHS_mplus1p_44[0])), 1024, 786, FONT_ATLAS_mplus1p_44, 114945, 402432 },
-    { 48, 43, FONT_GLYPHS_mplus1p_48, (int)(sizeof(FONT_GLYPHS_mplus1p_48)/sizeof(FONT_GLYPHS_mplus1p_48[0])), 1024, 930, FONT_ATLAS_mplus1p_48, 126240, 476160 },
+    { 26, 23, FONT_GLYPHS_mplus1p_26, (int)(sizeof(FONT_GLYPHS_mplus1p_26)/sizeof(FONT_GLYPHS_mplus1p_26[0])), 1024, 2061, FONT_ATLAS_mplus1p_26, 515636, 1055232 },
+    { 30, 27, FONT_GLYPHS_mplus1p_30, (int)(sizeof(FONT_GLYPHS_mplus1p_30)/sizeof(FONT_GLYPHS_mplus1p_30[0])), 1024, 2664, FONT_ATLAS_mplus1p_30, 607158, 1363968 },
+    { 34, 31, FONT_GLYPHS_mplus1p_34, (int)(sizeof(FONT_GLYPHS_mplus1p_34)/sizeof(FONT_GLYPHS_mplus1p_34[0])), 1024, 3361, FONT_ATLAS_mplus1p_34, 696506, 1720832 },
+    { 38, 34, FONT_GLYPHS_mplus1p_38, (int)(sizeof(FONT_GLYPHS_mplus1p_38)/sizeof(FONT_GLYPHS_mplus1p_38[0])), 1024, 4181, FONT_ATLAS_mplus1p_38, 783050, 2140672 },
+    { 44, 40, FONT_GLYPHS_mplus1p_44, (int)(sizeof(FONT_GLYPHS_mplus1p_44)/sizeof(FONT_GLYPHS_mplus1p_44[0])), 1024, 5523, FONT_ATLAS_mplus1p_44, 910132, 2827776 },
+    { 48, 43, FONT_GLYPHS_mplus1p_48, (int)(sizeof(FONT_GLYPHS_mplus1p_48)/sizeof(FONT_GLYPHS_mplus1p_48[0])), 1024, 6544, FONT_ATLAS_mplus1p_48, 996707, 3350528 },
 };
 
 #endif /* FONT_MPLUS1P_H */

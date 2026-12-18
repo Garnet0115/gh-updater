@@ -7,17 +7,20 @@
 #define FONT_ZENMARU_H
 
 #include "font_types.h"
-#include "font_zenmaru_26_30.h"
-#include "font_zenmaru_34_38.h"
-#include "font_zenmaru_44_48.h"
+#include "font_zenmaru_26.h"
+#include "font_zenmaru_30.h"
+#include "font_zenmaru_34.h"
+#include "font_zenmaru_38.h"
+#include "font_zenmaru_44.h"
+#include "font_zenmaru_48.h"
 
 static const FontFaceDef FONT_FACES_zenmaru[] = {
-    { 26, 23, FONT_GLYPHS_zenmaru_26, (int)(sizeof(FONT_GLYPHS_zenmaru_26)/sizeof(FONT_GLYPHS_zenmaru_26[0])), 1024, 273, FONT_ATLAS_zenmaru_26, 60637, 139776 },
-    { 30, 27, FONT_GLYPHS_zenmaru_30, (int)(sizeof(FONT_GLYPHS_zenmaru_30)/sizeof(FONT_GLYPHS_zenmaru_30[0])), 1024, 357, FONT_ATLAS_zenmaru_30, 70389, 182784 },
-    { 34, 31, FONT_GLYPHS_zenmaru_34, (int)(sizeof(FONT_GLYPHS_zenmaru_34)/sizeof(FONT_GLYPHS_zenmaru_34[0])), 1024, 447, FONT_ATLAS_zenmaru_34, 81337, 228864 },
-    { 38, 34, FONT_GLYPHS_zenmaru_38, (int)(sizeof(FONT_GLYPHS_zenmaru_38)/sizeof(FONT_GLYPHS_zenmaru_38[0])), 1024, 556, FONT_ATLAS_zenmaru_38, 94373, 284672 },
-    { 44, 40, FONT_GLYPHS_zenmaru_44, (int)(sizeof(FONT_GLYPHS_zenmaru_44)/sizeof(FONT_GLYPHS_zenmaru_44[0])), 1024, 727, FONT_ATLAS_zenmaru_44, 113437, 372224 },
-    { 48, 43, FONT_GLYPHS_zenmaru_48, (int)(sizeof(FONT_GLYPHS_zenmaru_48)/sizeof(FONT_GLYPHS_zenmaru_48[0])), 1024, 860, FONT_ATLAS_zenmaru_48, 124148, 440320 },
+    { 26, 23, FONT_GLYPHS_zenmaru_26, (int)(sizeof(FONT_GLYPHS_zenmaru_26)/sizeof(FONT_GLYPHS_zenmaru_26[0])), 1024, 1996, FONT_ATLAS_zenmaru_26, 517476, 1021952 },
+    { 30, 27, FONT_GLYPHS_zenmaru_30, (int)(sizeof(FONT_GLYPHS_zenmaru_30)/sizeof(FONT_GLYPHS_zenmaru_30[0])), 1024, 2621, FONT_ATLAS_zenmaru_30, 604516, 1341952 },
+    { 34, 31, FONT_GLYPHS_zenmaru_34, (int)(sizeof(FONT_GLYPHS_zenmaru_34)/sizeof(FONT_GLYPHS_zenmaru_34[0])), 1024, 3324, FONT_ATLAS_zenmaru_34, 694629, 1701888 },
+    { 38, 34, FONT_GLYPHS_zenmaru_38, (int)(sizeof(FONT_GLYPHS_zenmaru_38)/sizeof(FONT_GLYPHS_zenmaru_38[0])), 1024, 4126, FONT_ATLAS_zenmaru_38, 803188, 2112512 },
+    { 44, 40, FONT_GLYPHS_zenmaru_44, (int)(sizeof(FONT_GLYPHS_zenmaru_44)/sizeof(FONT_GLYPHS_zenmaru_44[0])), 1024, 5422, FONT_ATLAS_zenmaru_44, 968476, 2776064 },
+    { 48, 43, FONT_GLYPHS_zenmaru_48, (int)(sizeof(FONT_GLYPHS_zenmaru_48)/sizeof(FONT_GLYPHS_zenmaru_48[0])), 1024, 6409, FONT_ATLAS_zenmaru_48, 1059558, 3281408 },
 };
 
 #endif /* FONT_ZENMARU_H */

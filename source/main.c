@@ -80,7 +80,7 @@
 static int g_lang = 0;
 #include "strings.h"
 
-#define UPDATER_VERSION "1.0.3"
+#define UPDATER_VERSION "1.0.4"
 #define CONFIG_DIR "sdmc:/switch/gh-updater"
 #define CONFIG_PATH CONFIG_DIR "/tools.txt"
 #define STATE_PATH CONFIG_DIR "/state.txt"

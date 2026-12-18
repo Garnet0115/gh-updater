@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 """Generate source/font_*.h: embedded bitmap fonts for gh-updater.
 
-Output layout (split so no single header is too large to push
-through the GitHub MCP connector, which rejects ~8.6 MB files):
-font_types.h (structs), font_<id>_<size>_<size>.h per font and
-size pair (glyph tables + compressed atlases), font_<id>.h per
-font (includes its parts, defines FONT_FACES_<id>), and
-font_data.h as the aggregator (FONT_DEFS + FONT_CHARSET).
+Output layout (split so no single file is too large to push
+through the GitHub MCP connector): font_types.h (structs),
+font_<id>_<size>.h per font and size (glyph table + atlas array
+including font_<id>_<size>_atlas<N>.inc byte-list parts, each
+under ~900 KB of text), font_<id>.h per font (includes its
+parts, defines FONT_FACES_<id>), and font_data.h as the
+aggregator (FONT_DEFS + FONT_CHARSET).
+
+Charset (v1.0.4): ASCII printable, hiragana, katakana, Japanese
+punctuation, and all JIS X 0208 level-1 kanji (2965 chars, same
+definition as hen-switcher), so external text such as GitHub
+repository descriptions rarely hits the tofu fallback.  This
+grows the .nro a lot (4 fonts x 6 sizes); that is the accepted
+trade-off for coverage.
 
 Four bundled OFL fonts, each baked at exactly the pixel sizes the GUI
 draws (SIZES; gui_part.h maps every call site onto one of them), so
@@ -86,6 +94,19 @@ KANJI = (
 )
 
 
+def jis_level1_kanji():
+    chars = set()
+    for ku in range(16, 48):
+        for ten in range(1, 95):
+            try:
+                ch = bytes([0xA0 + ku, 0xA0 + ten]).decode("euc_jp")
+            except (UnicodeDecodeError, ValueError):
+                continue
+            if len(ch) == 1 and ord(ch) > 0x3000:
+                chars.add(ord(ch))
+    return chars
+
+
 def charset():
     cps = set()
     cps.update(range(0x20, 0x7F))          # ASCII printable 32..126
@@ -94,6 +115,7 @@ def charset():
     cps.update((0x30FB, 0x30FC))           # ・ and ー
     cps.update(ord(c) for c in JP_PUNCTUATION)
     cps.update(ord(c) for c in KANJI)
+    cps.update(jis_level1_kanji())
     return sorted(cps)
 
 
@@ -193,9 +215,10 @@ def ensure_font(repo, rel_path, url):
 
 
 
-# Sizes are grouped in pairs per generated header so every file
-# stays well under ~1.5 MB (a whole font would be ~2.25 MB).
-SIZE_GROUPS = [(SIZES[i], SIZES[i + 1]) for i in range(0, len(SIZES), 2)]
+# One header per font and size; the compressed atlas byte list is
+# split into .inc parts of at most ~850 KB of text each so every
+# file stays individually pushable through the GitHub MCP connector.
+INC_MAX_TEXT = 850_000
 
 
 def header_guard(name):
@@ -226,6 +249,7 @@ def main():
     source_dir = os.path.join(repo, "source")
     dejavu_cmap = load_cmap(DEJAVU_TTF, None)
     cps = charset()
+    print(f"charset: {len(cps)} codepoints")
 
     write_header(source_dir, "font_types.h", generated_banner() + [
         "#ifndef FONT_TYPES_H",
@@ -264,8 +288,44 @@ def main():
         cmap = load_cmap(path, index)
         face_entries = []
         part_files = []
-        for group in SIZE_GROUPS:
-            part_name = f"font_{fid}_{group[0]}_{group[1]}.h"
+        for size in SIZES:
+            font = ImageFont.truetype(path, size, index=index or 0)
+            dejavu = ImageFont.truetype(DEJAVU_TTF, size)
+            glyphs, fallback, missing = [], [], []
+            for cp in cps:
+                if cp in cmap:
+                    glyphs.append(render_glyph(font, cp, size))
+                elif cp in dejavu_cmap:
+                    fallback.append(cp)
+                    glyphs.append(render_glyph(dejavu, cp, size))
+                else:
+                    missing.append(cp)
+            glyphs.sort(key=lambda g: g["cp"])
+            atlas, atlas_h = pack(glyphs)
+            packed = pack4(atlas)
+            comp = zlib.compress(packed, 9)
+            baseline = (size * 36 + 20) // 40
+            gname = f"FONT_GLYPHS_{fid}_{size}"
+            aname = f"FONT_ATLAS_{fid}_{size}"
+            lines = byte_lines(comp).split("\n")
+            inc_names, chunk, chunk_len = [], [], 0
+            for ln in lines:
+                if chunk and chunk_len + len(ln) + 1 > INC_MAX_TEXT:
+                    inc = f"font_{fid}_{size}_atlas{len(inc_names)}.inc"
+                    write_header(source_dir, inc,
+                                 [f"/* {aname} part {len(inc_names)}"
+                                  " (generated) */"] + chunk)
+                    inc_names.append(inc)
+                    chunk, chunk_len = [], 0
+                chunk.append(ln)
+                chunk_len += len(ln) + 1
+            if chunk:
+                inc = f"font_{fid}_{size}_atlas{len(inc_names)}.inc"
+                write_header(source_dir, inc,
+                             [f"/* {aname} part {len(inc_names)}"
+                              " (generated) */"] + chunk)
+                inc_names.append(inc)
+            part_name = f"font_{fid}_{size}.h"
             guard = header_guard(part_name)
             out = generated_banner() + [
                 f"#ifndef {guard}",
@@ -273,49 +333,31 @@ def main():
                 "",
                 '#include "font_types.h"',
                 "",
+                f"static const FontGlyph {gname}[] = {{",
             ]
-            for size in group:
-                font = ImageFont.truetype(path, size, index=index or 0)
-                dejavu = ImageFont.truetype(DEJAVU_TTF, size)
-                glyphs, fallback, missing = [], [], []
-                for cp in cps:
-                    if cp in cmap:
-                        glyphs.append(render_glyph(font, cp, size))
-                    elif cp in dejavu_cmap:
-                        fallback.append(cp)
-                        glyphs.append(render_glyph(dejavu, cp, size))
-                    else:
-                        missing.append(cp)
-                glyphs.sort(key=lambda g: g["cp"])
-                atlas, atlas_h = pack(glyphs)
-                packed = pack4(atlas)
-                comp = zlib.compress(packed, 9)
-                baseline = (size * 36 + 20) // 40
-                gname = f"FONT_GLYPHS_{fid}_{size}"
-                aname = f"FONT_ATLAS_{fid}_{size}"
-                out.append(f"static const FontGlyph {gname}[] = {{")
-                for g in glyphs:
-                    out.append(
-                        "    { 0x%04X, %d, %d, %d, %d, %d, %d, %d },"
-                        % (g["cp"], g["x"], g["y"], g["w"], g["h"],
-                           g["bearing_x"], g["bearing_y"], g["advance"]))
-                out.append("};")
-                out.append(f"static const unsigned char {aname}[] = {{")
-                out.append(byte_lines(comp))
-                out.append("};")
-                face_entries.append(
-                    "    { %d, %d, %s, (int)(sizeof(%s)/sizeof(%s[0])), "
-                    "%d, %d, %s, %d, %d },"
-                    % (size, baseline, gname, gname, gname,
-                       ATLAS_W, atlas_h, aname, len(comp), len(packed)))
-                print(f"{fid} {size}px: glyphs={len(glyphs)} "
-                      f"fallback={[hex(c) for c in fallback]} "
-                      f"missing={[hex(c) for c in missing]} "
-                      f"atlas={ATLAS_W}x{atlas_h} packed={len(packed)} "
-                      f"zlib={len(comp)}")
+            for g in glyphs:
+                out.append(
+                    "    { 0x%04X, %d, %d, %d, %d, %d, %d, %d },"
+                    % (g["cp"], g["x"], g["y"], g["w"], g["h"],
+                       g["bearing_x"], g["bearing_y"], g["advance"]))
+            out.append("};")
+            out.append(f"static const unsigned char {aname}[] = {{")
+            out.extend(f'#include "{inc}"' for inc in inc_names)
+            out.append("};")
             out.append("")
             out.append(f"#endif /* {guard} */")
             part_files.append(write_header(source_dir, part_name, out))
+            face_entries.append(
+                "    { %d, %d, %s, (int)(sizeof(%s)/sizeof(%s[0])), "
+                "%d, %d, %s, %d, %d },"
+                % (size, baseline, gname, gname, gname,
+                   ATLAS_W, atlas_h, aname, len(comp), len(packed)))
+            print(f"{fid} {size}px: glyphs={len(glyphs)} "
+                  f"fallback={len(fallback)} missing={len(missing)} "
+                  f"atlas={ATLAS_W}x{atlas_h} packed={len(packed)} "
+                  f"zlib={len(comp)} inc_parts={len(inc_names)}")
+            if missing:
+                print(f"  missing: {[hex(c) for c in missing]}")
 
         font_file = f"font_{fid}.h"
         guard = header_guard(font_file)

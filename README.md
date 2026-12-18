@@ -82,7 +82,10 @@ self_repo が不正な値の間だけ「自己更新: 要設定」と表示さ�
 `# gh-updater: font=<id>` に保存されます）。
 
 同梱フォントはいずれもOFLライセンスです
-（ライセンス文: `tools/licenses/`）:
+（ライセンス文: `tools/licenses/`）。収録文字はASCII・かな・
+記号に加えてJIS第一水準漢字（2965字）まで広げてあるので、
+GitHubのリポジトリ説明文のような外部テキストの漢字もほぼ
+表示できます（その分、.nroは大きくなっています）:
 
 - `noto` — Noto Sans CJK JP（標準）
 - `mplus1p` — M PLUS 1p
@@ -163,7 +166,7 @@ cd tests && cc -I../source -o host_test host_test.c && ./host_test
 
 ## 履歴
 
-v1.0.0が最初の公開版です（最新はv1.0.3）。それまでの開発ビルド（2026-12-15〜16）は
+v1.0.0が最初の公開版です（最新はv1.0.4）。それまでの開発ビルド（2026-12-15〜16）は
 beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 ## クレジット
@@ -224,6 +227,10 @@ font, place your own file at
 `sdmc:/switch/gh-updater/font.ttf` (`.otf` / `.ttc` also work;
 first face for TTC) and select "Custom" — glyphs are rendered at
 runtime. Commercial fonts (e.g. Hiragino, Meiryo UI) are not
-bundled; supply your own copy for personal use. Text is baked at
+bundled; supply your own copy for personal use. The bundled
+charset covers ASCII, kana, punctuation and all JIS X 0208
+level-1 kanji (2965 chars), so external text such as GitHub
+repository descriptions renders almost completely (at the cost
+of a much larger .nro). Text is baked at
 exactly the sizes the UI draws (26/30/34/38/44/48 px), so there
 is no scaling blur.
