@@ -21,6 +21,14 @@ them to the SD card, with backup and rollback.*
   更新できます（下記「自己更新」参照）
 - フォント: 同梱はNoto Sans CJK JP（OFL）。自分のフォントファイル
   （`sdmc:/switch/gh-updater/font.ttf`）も使えます（下記）
+- **バックアップ管理**（ホーム画面）: 全ツールのバックアップを
+  一覧・削除でき、ツールごとの保持上限（無制限/3/5/10）も設定できます
+- **ファイル管理**（ホーム画面）: SDカードのブラウズ、名前変更、
+  コピー、移動、削除、新規フォルダ。現在の環境（`/kaihen`、
+  `hbmenu.nro`）とgh-updater自身のフォルダは保護されます
+- リストはすべてスクロール対応（十字キー長押し・スティック・
+  スクロールバー・位置表示）。長い名前は選択行だけ横スクロール
+  （マーキー）して末尾まで読めます
 - 内蔵プリセットは **brewstoreでインストールできないツールだけ**
   です（nx2-flow / S2-Loader / SeedSwap / HEN Switcher）。
   brewstoreにあるものはそちらで入れてください。検索・URLから自分で追加する分には
@@ -109,6 +117,50 @@ stb_truetypeで描画用データを生成します。ファイルが無い・�
 文字はUIで使うサイズ（24/28/32/36/42/46px）ぴったりで焼き込んで
 いるので、拡大縮小によるぼやけはありません。
 
+## バックアップ管理
+
+ホーム画面の「バックアップ管理」で、`/switch/gh-updater-backup/`
+配下（旧nx2-flow用バックアップの
+`/switch/nx2-flow-updater-backup/` も含む）の全バックアップを
+ツール名・日時・サイズ付きで一覧できます。Y（またはA）で、
+パスとサイズを確認してから1件削除できます。
+
+Xでツールごとの保持上限を 無制限（初期値）→ 3 → 5 → 10 と
+切り替えられます。**各ツールの最新バックアップは上限の対象外**
+で、上限はそれより古い分にだけ効きます（上限3なら最新＋古い3件
+まで残ります）。上限を下げると、削除される件数を確認してから
+古いものが削除されます。更新が成功した直後にも同じ整理が走ります
+（その更新で作った／頼ったバックアップは整理から除外されます）。
+設定は `tools.txt` の `# gh-updater: backup_cap=<0|3|5|10>` 行に
+記録されます。削除は上記2つのバックアップ置き場の直下の
+バックアップフォルダだけに厳密に限定されます。
+ツール詳細のYボタン（直近バックアップへ復元）は従来どおりです。
+
+## ファイル管理
+
+ホーム画面の「ファイル管理」でSDカード（`sdmc:/`）をブラウズ
+できます。フォルダ優先・名前順、サイズ・日時・空き容量表示付き。
+Aでフォルダを開く（ファイルでは操作メニュー）、Xで操作メニュー
+（名前を変更／コピー／移動／削除）、Yで新規フォルダ、Bで上へ。
+コピー・移動は保存先フォルダを選んで実行し、進捗表示・空き容量
+チェック・上書き確認があります。名前変更と新規フォルダは
+システムキーボード（開けない場合は内蔵キーボード）で入力します。
+
+**保護**（初期値: 有効）: 現在の環境 `/kaihen`、`hbmenu.nro` と
+gh-updater自身のフォルダ `/switch/gh-updater` は、削除・移動・
+名前変更ができず、コピー先にもできません（保護対象から
+コピーして持ち出すのは可能です）。−ボタンで保護を切り替えられ
+ます。無効にする時と、無効中に保護対象を操作する時は、パスを
+明示した強い確認が出ます。設定は `tools.txt` の
+`# gh-updater: filer_protect=<on|off>` 行に記録されます。
+`/switch` 配下など他の自作アプリに関係する場所も、操作前に
+警告確認が出ます。パスは `sdmc:/` の内側だけに限定され、
+`..` などは拒否されます。
+
+なお、アップデーター本体のインストール処理が `kaihen/` や
+`nx2-flow/compat/` に書かない安全設計は従来どおりです。
+ファイル管理は、あなたが画面で明示的に選んだ操作だけを行います。
+
 ## 安全設計
 
 - ダウンロードは一時ファイルに全量落として検証（HTTP 200、
@@ -167,7 +219,7 @@ cd tests && cc -I../source -o host_test host_test.c && ./host_test
 
 ## 履歴
 
-v1.0.0が最初の公開版です（最新はv1.0.4）。それまでの開発ビルド（2026-12-15〜16）は
+v1.0.0が最初の公開版です（最新はv1.0.5）。それまでの開発ビルド（2026-12-15〜16）は
 beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
 ## クレジット
@@ -200,6 +252,18 @@ Features:
 - Self-update from this repository's releases
 - Font: bundled Noto Sans CJK JP (OFL), plus your own custom
   font file
+- Backup manager (home screen): list and delete every tool's
+  backups, with a per-tool retention cap (unlimited/3/5/10;
+  the newest backup of each tool is always exempt)
+- File manager (home screen): browse the SD card, rename, copy,
+  move, delete, create folders. The live set (/kaihen,
+  hbmenu.nro) and gh-updater's own folder are protected
+  (protection toggle with the Minus button; persisted as
+  `# gh-updater: filer_protect=<on|off>` in tools.txt, the cap
+  as `# gh-updater: backup_cap=<0|3|5|10>`)
+- Every list scrolls (D-pad hold-repeat, stick, scrollbar,
+  position indicator), and long names marquee horizontally on
+  the selected row so the end can be read
 - Built-in presets only cover tools that are NOT installable via
   brewstore (nx2-flow / S2-Loader / SeedSwap / HEN Switcher);
   anything you add yourself via search/URL is unrestricted

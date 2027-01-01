@@ -528,8 +528,11 @@ static int gui_text_width(const char* text, int size) {
 
 // Draw UTF-8 text with (x, y) as the top-left of the line box.
 // 1:1 texel copy at integer positions. Returns x after the text.
-static int gui_text(int x, int y, int size, uint32_t color,
-                    const char* text) {
+// Pixels are clipped to [clip_x0, clip_x1) when clip_x1 > clip_x0
+// (per-glyph, per-pixel: a glyph straddling the edge is cut, not
+// dropped whole), which is what the marquee row drawing uses.
+static int gui_text_ex(int x, int y, int size, uint32_t color,
+                       const char* text, int clip_x0, int clip_x1) {
     const LoadedFace* face = gui_face(size, false);
     const LoadedFace* fb = gui_face(size, true);
     int baseline = y + face->baseline;
@@ -545,7 +548,10 @@ static int gui_text(int x, int y, int size, uint32_t color,
         }
         if (!g) {
             int bw = size / 2, bh = size * 3 / 4;
-            gui_round_outline(cx + 2, baseline - bh, bw, bh, 3, color);
+            if (clip_x1 <= clip_x0 ||
+                (cx + 2 >= clip_x0 && cx + 2 + bw <= clip_x1))
+                gui_round_outline(cx + 2, baseline - bh, bw, bh, 3,
+                                  color);
             cx += size / 2;
             continue;
         }
@@ -558,7 +564,9 @@ static int gui_text(int x, int y, int size, uint32_t color,
                     size_t idx = row + xx;
                     unsigned char byte = src->atlas[idx / 2];
                     int v = (idx & 1) ? (byte & 0x0f) : (byte >> 4);
-                    if (v)
+                    if (v && (clip_x1 <= clip_x0 ||
+                              (dx + xx >= clip_x0 &&
+                               dx + xx < clip_x1)))
                         gui_blend_pixel(dx + xx, dy + yy, color, v * 17);
                 }
             }
@@ -566,6 +574,11 @@ static int gui_text(int x, int y, int size, uint32_t color,
         cx += g->advance;
     }
     return cx;
+}
+
+static int gui_text(int x, int y, int size, uint32_t color,
+                    const char* text) {
+    return gui_text_ex(x, y, size, color, text, 0, 0);
 }
 
 // Draw text clipped to max_w pixels, with an ellipsis when cut.
@@ -588,6 +601,36 @@ static void gui_text_clip(int x, int y, int size, uint32_t color,
     }
     int end = gui_text(x, y, size, color, buf);
     gui_text(end, y, size, color, "…");
+}
+
+// List-row text with horizontal marquee for the selected row.
+// Text that fits is drawn as-is. Non-selected rows, and the
+// selected row during the start rest, are ellipsis-truncated.
+// While scrolling, the full text is drawn shifted left by the
+// marquee offset (logic.h marquee_eval) and clipped per-pixel to
+// [x, x + max_w), so the end of the text is revealed inside the
+// row. elapsed_ms is time since the selection settled on this
+// row; the caller resets it when the selection changes. Only the
+// selected row animates, and screens already redraw + poll input
+// every frame, so no extra timer is needed.
+static void gui_text_marquee(int x, int y, int size, uint32_t color,
+                             const char* text, int max_w,
+                             bool selected, long long elapsed_ms) {
+    int text_w = gui_text_width(text, size);
+    if (text_w <= max_w) {
+        gui_text(x, y, size, color, text);
+        return;
+    }
+    if (!selected) {
+        gui_text_clip(x, y, size, color, text, max_w);
+        return;
+    }
+    MarqueeState ms = marquee_eval(elapsed_ms, text_w, max_w);
+    if (!ms.scrolling) {
+        gui_text_clip(x, y, size, color, text, max_w);
+        return;
+    }
+    gui_text_ex(x - ms.offset, y, size, color, text, x, x + max_w);
 }
 
 // Word-wrap plain text (ASCII spaces and explicit \n; long words and

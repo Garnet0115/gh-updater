@@ -1768,4 +1768,468 @@ static void url_encode(const char* in, char* out, size_t out_size) {
     out[j] = '\0';
 }
 
+// ------------------------------------------------------- list scrolling
+//
+// Ported from hen-switcher v0.1.6 (logic.h ListView). A selectable
+// list longer than the screen: sel is the selected index, top is
+// the first visible index, page is how many rows fit. Movement
+// wraps around; the window snaps so the selection is visible
+// after a wrap.
+
+typedef struct {
+    int sel;
+    int top;
+} ListView;
+
+static inline void list_view_init(ListView* v) {
+    v->sel = 0;
+    v->top = 0;
+}
+
+// Keep sel inside [0, count) and top so sel is visible and the
+// window does not scroll past the end. Safe for count <= 0.
+static inline void list_view_clamp(ListView* v, int count, int page) {
+    if (page < 1)
+        page = 1;
+    if (count <= 0) {
+        v->sel = 0;
+        v->top = 0;
+        return;
+    }
+    if (v->sel < 0)
+        v->sel = 0;
+    if (v->sel >= count)
+        v->sel = count - 1;
+    if (v->top > v->sel)
+        v->top = v->sel;
+    if (v->top < v->sel - page + 1)
+        v->top = v->sel - page + 1;
+    int max_top = count > page ? count - page : 0;
+    if (v->top > max_top)
+        v->top = max_top;
+    if (v->top < 0)
+        v->top = 0;
+}
+
+// Move the selection by delta (usually +-1), wrapping at both ends.
+static inline void list_view_move(ListView* v, int count, int page,
+                                  int delta) {
+    if (count <= 0) {
+        v->sel = 0;
+        v->top = 0;
+        return;
+    }
+    int sel = (v->sel + delta) % count;
+    if (sel < 0)
+        sel += count;
+    v->sel = sel;
+    list_view_clamp(v, count, page);
+}
+
+// Scrollbar thumb geometry inside a track of track_h pixels.
+// When everything fits, the thumb fills the track.
+static inline void list_scrollbar(int count, int page, int top,
+                                  int track_h, int* thumb_y,
+                                  int* thumb_h) {
+    if (count <= page || count <= 0 || track_h <= 0) {
+        *thumb_y = 0;
+        *thumb_h = track_h > 0 ? track_h : 0;
+        return;
+    }
+    int h = track_h * page / count;
+    if (h < 24)
+        h = 24;
+    if (h > track_h)
+        h = track_h;
+    int max_top = count - page;
+    if (top < 0)
+        top = 0;
+    if (top > max_top)
+        top = max_top;
+    *thumb_h = h;
+    *thumb_y = max_top > 0 ? (track_h - h) * top / max_top : 0;
+}
+
+// ------------------------------------------------------------- marquee
+//
+// Horizontal scrolling for the selected list row when its text is
+// wider than the row. Pure timing/offset logic: the caller feeds
+// elapsed milliseconds since the selection settled plus the text
+// and available widths measured with the real font atlas, and
+// draws the text shifted left by `offset` pixels, clipped to the
+// row. Cycle: rest at the start (ellipsis form, scrolling=false)
+// for MARQUEE_DELAY_MS, scroll to the end at
+// MARQUEE_SPEED_PX_PER_SEC, pause MARQUEE_PAUSE_MS with the end
+// visible, scroll back at the same speed, then rest again.
+// Text that fits never scrolls (offset 0, scrolling=false).
+
+#define MARQUEE_DELAY_MS 800
+#define MARQUEE_PAUSE_MS 600
+#define MARQUEE_SPEED_PX_PER_SEC 110
+
+typedef struct {
+    int offset;     // pixels to shift the text left
+    bool scrolling; // false during the start rest (draw ellipsis)
+} MarqueeState;
+
+static inline int marquee_max_offset(int text_w, int avail_w) {
+    return text_w > avail_w ? text_w - avail_w : 0;
+}
+
+// Milliseconds for one scroll leg (start->end or end->start).
+static inline int marquee_scroll_ms(int text_w, int avail_w) {
+    int max_off = marquee_max_offset(text_w, avail_w);
+    if (max_off <= 0)
+        return 0;
+    return (max_off * 1000 + MARQUEE_SPEED_PX_PER_SEC - 1) /
+           MARQUEE_SPEED_PX_PER_SEC;
+}
+
+// Full cycle length, or 0 when the text fits.
+static inline int marquee_cycle_ms(int text_w, int avail_w) {
+    int scroll = marquee_scroll_ms(text_w, avail_w);
+    if (scroll <= 0)
+        return 0;
+    return MARQUEE_DELAY_MS + scroll + MARQUEE_PAUSE_MS + scroll;
+}
+
+static inline MarqueeState marquee_eval(long long elapsed_ms,
+                                        int text_w, int avail_w) {
+    MarqueeState st = { 0, false };
+    int max_off = marquee_max_offset(text_w, avail_w);
+    int scroll = marquee_scroll_ms(text_w, avail_w);
+    if (max_off <= 0 || scroll <= 0)
+        return st;
+    long long cycle = marquee_cycle_ms(text_w, avail_w);
+    long long t = elapsed_ms % cycle;
+    if (t < 0)
+        t += cycle;
+    if (t < MARQUEE_DELAY_MS)
+        return st; // rest: ellipsis form
+    t -= MARQUEE_DELAY_MS;
+    st.scrolling = true;
+    if (t < scroll) {
+        st.offset = (int)((long long)max_off * t / scroll);
+        return st;
+    }
+    t -= scroll;
+    if (t < MARQUEE_PAUSE_MS) {
+        st.offset = max_off; // end visible
+        return st;
+    }
+    t -= MARQUEE_PAUSE_MS;
+    st.offset = max_off - (int)((long long)max_off * t / scroll);
+    if (st.offset < 0)
+        st.offset = 0;
+    return st;
+}
+
+// ------------------------------------------------- backup cap / safety
+//
+// Backups live at sdmc:/switch/gh-updater-backup/<tool-id>/<ver>/
+// (legacy nx2-flow backups: sdmc:/switch/nx2-flow-updater-backup/
+// <ver>/). The per-tool cap (0 = unlimited, the default) keeps
+// the newest backup of each tool exempt and uncounted, plus up
+// to `cap` older ones; anything beyond is pruned oldest first.
+// An entry flagged exempt (e.g. the backup just used for the
+// update that triggered pruning) is likewise never deleted and
+// does not count.
+
+#define BACKUP_CAP_MARKER "# gh-updater: backup_cap="
+
+static inline bool backup_cap_value_valid(int cap) {
+    return cap == 0 || cap == 3 || cap == 5 || cap == 10;
+}
+
+// The cap values the UI cycles through (0 = unlimited).
+static inline int backup_cap_next_value(int cap) {
+    switch (cap) {
+    case 0: return 3;
+    case 3: return 5;
+    case 5: return 10;
+    default: return 0;
+    }
+}
+
+// Read the cap setting from tools.txt text (last valid line wins;
+// missing/invalid = 0 unlimited).
+static inline int parse_backup_cap_setting(const char* text) {
+    int cap = 0;
+    const char* scan = text;
+    const char* hit;
+    while ((hit = strstr(scan, BACKUP_CAP_MARKER)) != NULL) {
+        const char* value = hit + strlen(BACKUP_CAP_MARKER);
+        char* end = NULL;
+        long v = strtol(value, &end, 10);
+        if (end != value && backup_cap_value_valid((int)v))
+            cap = (int)v;
+        scan = value;
+    }
+    return cap;
+}
+
+typedef struct {
+    char tool[64];   // tool id (legacy backups count as nx2-flow)
+    long long mtime; // backup folder mtime; larger = newer
+    bool exempt;     // caller-flagged: never pruned, not counted
+} BackupCapItem;
+
+// Fill delete_flags[i] for each item. Returns how many to delete.
+// The newest item of each tool (largest mtime; ties keep the
+// earlier-listed one) is exempt and does not count toward cap.
+static inline int backup_cap_prune_select(const BackupCapItem* items,
+                                          int count, int cap,
+                                          bool* delete_flags) {
+    for (int i = 0; i < count; i++)
+        delete_flags[i] = false;
+    if (cap <= 0 || count <= 0)
+        return 0;
+    // Is item i the newest of its tool?
+    // (Computed inline per item; counts are small.)
+    int to_delete = 0;
+    for (int i = 0; i < count; i++) {
+        if (items[i].exempt)
+            continue;
+        bool newest = true;
+        for (int j = 0; j < count; j++) {
+            if (j == i || strcmp(items[j].tool, items[i].tool) != 0)
+                continue;
+            if (items[j].mtime > items[i].mtime ||
+                (items[j].mtime == items[i].mtime && j < i)) {
+                newest = false;
+                break;
+            }
+        }
+        if (newest)
+            continue;
+        // Rank among counted (non-exempt, non-newest) entries of
+        // the same tool, newest first; ties keep earlier-listed.
+        int rank = 0;
+        for (int j = 0; j < count; j++) {
+            if (j == i || items[j].exempt ||
+                strcmp(items[j].tool, items[i].tool) != 0)
+                continue;
+            bool j_newest = true;
+            for (int k = 0; k < count; k++) {
+                if (k == j ||
+                    strcmp(items[k].tool, items[j].tool) != 0)
+                    continue;
+                if (items[k].mtime > items[j].mtime ||
+                    (items[k].mtime == items[j].mtime && k < j)) {
+                    j_newest = false;
+                    break;
+                }
+            }
+            if (j_newest)
+                continue;
+            if (items[j].mtime > items[i].mtime ||
+                (items[j].mtime == items[i].mtime && j < i))
+                rank++;
+        }
+        if (rank >= cap) {
+            delete_flags[i] = true;
+            to_delete++;
+        }
+    }
+    return to_delete;
+}
+
+// A deletable backup path: exactly one backup folder under one
+// of the two backup roots --
+//   sdmc:/switch/gh-updater-backup/<tool>/<version>
+//   sdmc:/switch/nx2-flow-updater-backup/<version>
+// Components must be single, non-empty, not "." / "..", with no
+// backslash or extra colon. The roots themselves, deeper paths
+// and anything outside are refused.
+static inline bool backup_component_ok(const char* p, size_t len) {
+    if (len == 0)
+        return false;
+    if ((len == 1 && p[0] == '.') ||
+        (len == 2 && p[0] == '.' && p[1] == '.'))
+        return false;
+    for (size_t i = 0; i < len; i++)
+        if (p[i] == '\\' || p[i] == ':' || p[i] == '/')
+            return false;
+    return true;
+}
+
+static inline bool backup_path_ok(const char* path) {
+    if (!path)
+        return false;
+    static const char* roots[] = {
+        "sdmc:/switch/gh-updater-backup/",
+        "sdmc:/switch/nx2-flow-updater-backup/",
+    };
+    static const int depths[] = { 2, 1 }; // components below root
+    for (int r = 0; r < 2; r++) {
+        size_t root_len = strlen(roots[r]);
+        if (strncmp(path, roots[r], root_len) != 0)
+            continue;
+        const char* p = path + root_len;
+        int components = 0;
+        while (*p) {
+            const char* slash = strchr(p, '/');
+            size_t len = slash ? (size_t)(slash - p) : strlen(p);
+            if (!backup_component_ok(p, len))
+                return false;
+            components++;
+            if (!slash)
+                break;
+            p = slash + 1;
+            if (!*p)
+                return false; // trailing slash
+        }
+        return components == depths[r];
+    }
+    return false;
+}
+
+// ------------------------------------------------------------ filer
+//
+// SD file manager path safety, ported from hen-switcher v0.1.8
+// with gh-updater's own folder as the protected self path. All
+// filer paths are absolute "sdmc:/..." with no trailing slash
+// (except the root "sdmc:/" itself). The live kaiHEN set,
+// hbmenu.nro and sdmc:/switch/gh-updater are protected: with
+// protection ON (default) delete/move/rename of those, and copy
+// destinations inside them, are refused; with it OFF each such
+// operation needs a strong confirmation naming the path.
+// Copying *from* a protected path is always allowed. /switch and
+// kaihen-adjacent paths get a strong warning either way.
+
+#define FILER_PROTECT_MARKER "# gh-updater: filer_protect="
+
+// Read the protection setting from tools.txt text (last valid
+// line wins; missing/invalid = 1, protection ON).
+static inline int parse_filer_protect_setting(const char* text) {
+    int protect = 1;
+    const char* scan = text;
+    const char* hit;
+    while ((hit = strstr(scan, FILER_PROTECT_MARKER)) != NULL) {
+        const char* value = hit + strlen(FILER_PROTECT_MARKER);
+        if (strncasecmp(value, "off", 3) == 0)
+            protect = 0;
+        else if (strncasecmp(value, "on", 2) == 0)
+            protect = 1;
+        scan = value;
+    }
+    return protect;
+}
+
+static inline bool filer_path_ok(const char* path) {
+    if (!path || strncmp(path, "sdmc:/", 6) != 0)
+        return false;
+    if (strchr(path, '\\'))
+        return false;
+    if (strstr(path, "//"))
+        return false;
+    // No "." or ".." components.
+    const char* p = path + 6;
+    while (*p) {
+        const char* slash = strchr(p, '/');
+        size_t len = slash ? (size_t)(slash - p) : strlen(p);
+        if ((len == 1 && p[0] == '.') ||
+            (len == 2 && p[0] == '.' && p[1] == '.'))
+            return false;
+        if (!slash)
+            break;
+        p = slash + 1;
+        if (!*p)
+            return false; // trailing slash (root "sdmc:/" ends the
+                          // loop before this: p starts at NUL)
+    }
+    return true;
+}
+
+// path == base, or path is under base/ (both filer-normalized).
+static inline bool filer_at_or_under(const char* path,
+                                     const char* base) {
+    size_t blen = strlen(base);
+    if (strncmp(path, base, blen) != 0)
+        return false;
+    return path[blen] == '\0' || path[blen] == '/';
+}
+
+static inline bool filer_protected(const char* path) {
+    if (!filer_path_ok(path))
+        return true; // malformed: treat as untouchable
+    if (strcmp(path, "sdmc:/") == 0)
+        return true;
+    if (filer_at_or_under(path, "sdmc:/kaihen"))
+        return true;
+    if (strcmp(path, "sdmc:/hbmenu.nro") == 0)
+        return true;
+    if (filer_at_or_under(path, "sdmc:/switch/gh-updater"))
+        return true;
+    return false;
+}
+
+// Not protected, but touching it can break other homebrew or the
+// rollback path: warn strongly before delete/move/rename.
+static inline bool filer_warn_path(const char* path) {
+    if (!filer_path_ok(path) || filer_protected(path))
+        return false;
+    if (filer_at_or_under(path, "sdmc:/switch"))
+        return true;
+    if (strncmp(path, "sdmc:/kaihen.prev-", 18) == 0 ||
+        strncmp(path, "sdmc:/hbmenu.prev-", 18) == 0)
+        return true;
+    if (strncmp(path, "sdmc:/kaihen.", 13) == 0 ||
+        strncmp(path, "sdmc:/hbmenu.", 13) == 0)
+        return true;
+    return false;
+}
+
+// A single new name (rename target / new folder): one component,
+// FAT-safe characters only.
+static inline bool filer_name_ok(const char* name) {
+    if (!name || !name[0])
+        return false;
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+        return false;
+    size_t len = strlen(name);
+    if (len > 200)
+        return false;
+    if (name[len - 1] == '.' || name[len - 1] == ' ')
+        return false;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)name[i];
+        if (c < 0x20 || c == '/' || c == '\\' || c == ':' ||
+            c == '*' || c == '?' || c == '"' || c == '<' ||
+            c == '>' || c == '|')
+            return false;
+    }
+    return true;
+}
+
+// True when child is parent itself or inside parent (moving a
+// folder into itself must be refused).
+static inline bool filer_within(const char* parent,
+                                const char* child) {
+    return filer_at_or_under(child, parent);
+}
+
+// Filer list order: folders first, then name (case-insensitive).
+static inline int filer_sort_cmp(bool a_dir, const char* a_name,
+                                 bool b_dir, const char* b_name) {
+    if (a_dir != b_dir)
+        return a_dir ? -1 : 1;
+    const char* a = a_name ? a_name : "";
+    const char* b = b_name ? b_name : "";
+    while (*a && *b) {
+        char ca = *a, cb = *b;
+        if (ca >= 'A' && ca <= 'Z')
+            ca = (char)(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z')
+            cb = (char)(cb - 'A' + 'a');
+        if (ca != cb)
+            return ca < cb ? -1 : 1;
+        a++;
+        b++;
+    }
+    if (*a == *b)
+        return 0;
+    return *a ? 1 : -1;
+}
+
 #endif

@@ -2,7 +2,8 @@
 """Verify every non-ASCII character in UI string literals exists in
 the baked font charset (font_data.h FONT_CHARSET).
 
-Scans string literals in strings.h, main.c, gui_part.h and logic.h
+Scans string literals in strings.h, main.c, gui_part.h, logic.h,
+filer_part.h and backup_part.h
 (comments stripped), so Japanese text hardcoded outside the string
 table is checked too -- hardcoded text cannot slip through unscanned.  Missing glyphs render as
 tofu boxes on the console, so this fails the build check.
@@ -14,7 +15,8 @@ import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "source")
-FILES = ["strings.h", "main.c", "gui_part.h", "logic.h"]
+FILES = ["strings.h", "main.c", "gui_part.h", "logic.h",
+         "filer_part.h", "backup_part.h"]
 
 
 def charset():

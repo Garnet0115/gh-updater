@@ -78,9 +78,14 @@
 // UI language: 0 = Japanese, 1 = English (strings.h T()).
 // Set from tools.txt lang line, else console language.
 static int g_lang = 0;
+// Backup cap per tool (0 = unlimited) and file-manager
+// protection (1 = ON). Persisted as "# gh-updater: ..." lines
+// in tools.txt, like lang/font/start; parsed in main().
+static int g_backup_cap = 0;
+static int g_filer_protect = 1;
 #include "strings.h"
 
-#define UPDATER_VERSION "1.0.4"
+#define UPDATER_VERSION "1.0.5"
 #define CONFIG_DIR "sdmc:/switch/gh-updater"
 #define CONFIG_PATH CONFIG_DIR "/tools.txt"
 #define STATE_PATH CONFIG_DIR "/state.txt"
@@ -133,6 +138,18 @@ static const char* DEFAULT_CONFIG =
     "# custom renders sdmc:/switch/gh-updater/font.ttf (or .otf/.ttc)\n"
     "# supplied by you; bundled fonts are OFL-licensed.\n"
     "# gh-updater: font=noto\n"
+    "#\n"
+    "# Backup cap per tool: 0 (unlimited, default), 3, 5 or 10.\n"
+    "# The newest backup of each tool is always kept and does\n"
+    "# not count. The backup manager (home screen) cycles it\n"
+    "# with X and appends a new line; last wins.\n"
+    "# gh-updater: backup_cap=0\n"
+    "#\n"
+    "# File-manager protection: on (default) refuses delete /\n"
+    "# move / rename of /kaihen, /hbmenu.nro and\n"
+    "# /switch/gh-updater, and destinations inside them.\n"
+    "# Minus in the file manager toggles it; last line wins.\n"
+    "# gh-updater: filer_protect=on\n"
 "#\n"
 "# UI language: Japanese or English. With no lang line the\n"
 "# console language decides (Japanese console = Japanese,\n"
@@ -1553,6 +1570,10 @@ static void download_progress(unsigned long long done, long long total,
 // err is filled and the previous install is untouched except possibly
 // for files already replaced before a mid-extract error (each file is
 // replaced atomically; the backup + Y restore covers that case).
+// Defined in backup_part.h (GUI section); prunes backups beyond
+// the per-tool cap after a successful update.
+static void backup_prune_after_update(const char* exempt_path);
+
 static bool install_target(Tool* tool, char* err, size_t err_size) {
     const Target* target = current_target(tool);
     log_line("installing %s %s (%s channel) from %s", tool->name,
@@ -1615,6 +1636,16 @@ static bool install_target(Tool* tool, char* err, size_t err_size) {
     snprintf(tool->state_tag, sizeof(tool->state_tag), "%s", target->tag);
     save_state();
     refresh_installed(tool);
+    // Cap pruning after the successful update; the backup this
+    // update made/relied on is exempt (it is the rollback point
+    // named in the notice below) on top of the newest-per-tool
+    // exemption.
+    {
+        char exempt[900];
+        snprintf(exempt, sizeof(exempt), "%s/%s/%s", BACKUP_ROOT,
+                 tool->id, backup_made);
+        backup_prune_after_update(backup_made[0] ? exempt : NULL);
+    }
     refresh_backup(tool);
     log_line("%s installed version now: %s", tool->name,
              tool->installed[0] ? tool->installed : "(unknown)");
@@ -1821,7 +1852,8 @@ static bool gui_any_checked(void) {
     return false;
 }
 
-// Top bar with tabs. tab: 0 GitHub, 1 tools, 2 bookmarks.
+// Top bar with tabs. tab: 0 GitHub, 1 tools, 2 bookmarks,
+// -1 none active (file manager / backup manager).
 static void gui_topbar(int tab) {
     gui_draw_background();
     // Logo mark.
@@ -1872,6 +1904,77 @@ static void gui_footer(const char* hints[][2], int count) {
     gui_fill_rect(0, GUI_H - 116, GUI_W, 1, COL_LINE);
     for (int i = 0; i < count; i++)
         x += gui_hint(x, y, hints[i][0], hints[i][1]);
+}
+
+// Scrollbar at the right of a list area (rows end at
+// x = GUI_W - 72). Drawn only when the list overflows its page.
+// Ported from hen-switcher v0.1.6.
+static void gui_list_scrollbar(int y, int h, int count, int page,
+                               int top) {
+    if (count <= page)
+        return;
+    int tx = GUI_W - 56, tw = 10;
+    gui_round_rect(tx, y, tw, h, tw / 2, COL_LINE);
+    int thumb_y, thumb_h;
+    list_scrollbar(count, page, top, h, &thumb_y, &thumb_h);
+    gui_round_rect(tx, y + thumb_y, tw, thumb_h, tw / 2, COL_SUB);
+}
+
+// "3/12" position indicator, right-aligned at x_right.
+static void gui_list_position(int x_right, int y, int count,
+                              int sel) {
+    if (count <= 0)
+        return;
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%d/%d", sel + 1, count);
+    gui_text(x_right - gui_text_width(buf, 24), y, 24, COL_FAINT,
+             buf);
+}
+
+// Marquee clock: elapsed ms since the selection settled on a
+// row, identified by index + row key text (so a list whose
+// contents change under the same index restarts the delay).
+// Screens redraw and poll input every frame, so the marquee
+// animates in the normal frame loop with no extra timer.
+typedef struct {
+    int sel;
+    char key[512];
+    unsigned long long start_tick;
+} MarqueeClock;
+
+static void marquee_clock_reset(MarqueeClock* clock) {
+    clock->sel = -1;
+    clock->key[0] = '\0';
+    clock->start_tick = armGetSystemTick();
+}
+
+static long long marquee_clock_ms(MarqueeClock* clock, int sel,
+                                  const char* key) {
+    if (clock->sel != sel ||
+        strcmp(clock->key, key ? key : "") != 0) {
+        clock->sel = sel;
+        snprintf(clock->key, sizeof(clock->key), "%s",
+                 key ? key : "");
+        clock->start_tick = armGetSystemTick();
+        return 0;
+    }
+    unsigned long long now = armGetSystemTick();
+    unsigned long long freq = armGetSystemTickFreq();
+    if (freq == 0)
+        return 0;
+    return (long long)((now - clock->start_tick) * 1000 / freq);
+}
+
+// Persist a "# gh-updater: <setting>" line in tools.txt
+// (append-only, last line wins; same scheme as lang/font/start).
+static void persist_setting(const char* setting) {
+    FILE* f = fopen(CONFIG_PATH, "a");
+    if (f) {
+        fprintf(f, "# gh-updater: %s\n", setting);
+        fclose(f);
+    } else {
+        log_line("could not persist setting %s", setting);
+    }
 }
 
 // Render the status modal (install progress, busy messages).
@@ -1929,7 +2032,8 @@ static void gui_busy(const char* title, const char* body) {
 // ------------------------------------------------------------- input
 
 typedef struct {
-    u64 down;       // buttons pressed this frame (incl. stick repeats)
+    u64 down;       // buttons pressed this frame (incl. stick L/R)
+    int nav_dir;    // -1 up / +1 down: d-pad or stick, hold repeat
     bool tapped;
     int tap_x, tap_y;
 } GuiInput;
@@ -1948,27 +2052,61 @@ static GuiInput gui_poll(void) {
     in.down = buttons & ~g_prev_buttons;
     g_prev_buttons = buttons;
 
-    // Left stick as d-pad with repeat.
+    // List navigation (hen-switcher v0.1.6 scheme): d-pad held
+    // or either stick pushed past the threshold moves once
+    // immediately, then repeats while held (after a short
+    // delay), so long lists can be scrolled through. Frame
+    // counts assume the ~60fps redraw loop.
+    {
+        int dir = 0;
+        if (buttons & HidNpadButton_Up)
+            dir = -1;
+        else if (buttons & HidNpadButton_Down)
+            dir = 1;
+        if (dir == 0) {
+            for (int i = 0; i < 2 && dir == 0; i++) {
+                HidAnalogStickState st = padGetStickPos(&g_pad, i);
+                if (st.y > 16000)
+                    dir = -1;
+                else if (st.y < -16000)
+                    dir = 1;
+            }
+        }
+        static int nav_prev_dir = 0;
+        static int nav_held_frames = 0;
+        if (dir == 0) {
+            nav_prev_dir = 0;
+            nav_held_frames = 0;
+        } else if (dir != nav_prev_dir) {
+            nav_prev_dir = dir;
+            nav_held_frames = 0;
+            in.nav_dir = dir;
+        } else {
+            nav_held_frames++;
+            if (nav_held_frames >= 20 &&
+                (nav_held_frames - 20) % 5 == 0)
+                in.nav_dir = dir;
+        }
+    }
+
+    // Left stick left/right as d-pad with repeat (vertical is
+    // nav_dir above).
     HidAnalogStickState stick = padGetStickPos(&g_pad, 0);
     int dir = 0;
-    if (stick.y > 16000) dir = 1;
-    else if (stick.y < -16000) dir = 2;
-    else if (stick.x < -16000) dir = 3;
+    if (stick.x < -16000) dir = 3;
     else if (stick.x > 16000) dir = 4;
     unsigned long long now = armGetSystemTick();
     unsigned long long freq = armGetSystemTickFreq();
     if (dir != g_stick_dir) {
         g_stick_dir = dir;
         if (dir) {
-            in.down |= dir == 1 ? HidNpadButton_Up :
-                       dir == 2 ? HidNpadButton_Down :
-                       dir == 3 ? HidNpadButton_Left : HidNpadButton_Right;
+            in.down |= dir == 3 ? HidNpadButton_Left
+                                : HidNpadButton_Right;
             g_stick_next = now + freq * 38 / 100;
         }
     } else if (dir && now >= g_stick_next) {
-        in.down |= dir == 1 ? HidNpadButton_Up :
-                   dir == 2 ? HidNpadButton_Down :
-                   dir == 3 ? HidNpadButton_Left : HidNpadButton_Right;
+        in.down |= dir == 3 ? HidNpadButton_Left
+                            : HidNpadButton_Right;
         g_stick_next = now + freq * 11 / 100;
     }
 
@@ -2201,9 +2339,9 @@ static bool gui_keyboard(const char* title, const char* initial,
         int row_len = row < action_row ? (int)strlen(rows[row]) : 5;
         if (col >= row_len)
             col = row_len - 1;
-        if (in.down & HidNpadButton_Up)
+        if (in.nav_dir < 0)
             row = (row + action_row) % (action_row + 1);
-        if (in.down & HidNpadButton_Down)
+        if (in.nav_dir > 0)
             row = (row + 1) % (action_row + 1);
         if (in.down & HidNpadButton_Left)
             col = (col + row_len - 1) % row_len;
@@ -2358,6 +2496,15 @@ static bool gui_text_input(const char* title, const char* guide,
     }
     return gui_keyboard(title, initial, out, out_size);
 }
+
+// ------------------------------------------------- filer / backups
+//
+// SD file manager and backup manager screens. Included here,
+// after the GUI helpers (top bar, footer, poll, confirm/message,
+// text input) they build on.
+
+#include "filer_part.h"
+#include "backup_part.h"
 
 // ------------------------------------------------------------ add flow
 
@@ -2774,7 +2921,10 @@ static bool add_confirm_screen(AddContext* ctx, ReleaseAsset* asset) {
 
 // Asset picker for ctx's current release. L/R cycles releases.
 static bool add_asset_screen(AddContext* ctx) {
-    int selected = 0;
+    ListView view;
+    list_view_init(&view);
+    MarqueeClock clock;
+    marquee_clock_reset(&clock);
     for (;;) {
         ReleaseInfo* rel = &ctx->releases[ctx->release_index];
         if (!appletMainLoop())
@@ -2786,35 +2936,36 @@ static bool add_asset_screen(AddContext* ctx) {
             ctx->release_index =
                 (ctx->release_index + ctx->release_count - 1) %
                 ctx->release_count;
-            selected = 0;
+            list_view_init(&view);
             continue;
         }
         if (in.down & HidNpadButton_R) {
             ctx->release_index =
                 (ctx->release_index + 1) % ctx->release_count;
-            selected = 0;
+            list_view_init(&view);
             continue;
         }
         if (rel->asset_count > 0) {
-            if (in.down & HidNpadButton_Up)
-                selected = (selected + rel->asset_count - 1) %
-                           rel->asset_count;
-            if (in.down & HidNpadButton_Down)
-                selected = (selected + 1) % rel->asset_count;
-            // Touch rows.
+            list_view_clamp(&view, rel->asset_count, 6);
+            if (in.nav_dir)
+                list_view_move(&view, rel->asset_count, 6,
+                               in.nav_dir);
+            // Touch rows map to the visible window.
             const int list_y = 470, row_h = 92;
             if (in.tapped) {
-                int idx = (in.tap_y - list_y) / row_h;
-                if (idx >= 0 && idx < rel->asset_count &&
-                    idx < 6) {
-                    if (idx == selected)
+                int row = (in.tap_y - list_y) / row_h;
+                int idx = view.top + row;
+                if (in.tap_y >= list_y && row >= 0 && row < 6 &&
+                    idx >= 0 && idx < rel->asset_count) {
+                    if (idx == view.sel)
                         in.down |= HidNpadButton_A;
                     else
-                        selected = idx;
+                        view.sel = idx;
                 }
             }
+            list_view_clamp(&view, rel->asset_count, 6);
             if (in.down & HidNpadButton_A) {
-                ReleaseAsset* asset = &rel->assets[selected];
+                ReleaseAsset* asset = &rel->assets[view.sel];
                 if (infer_asset_kind(asset->name) ==
                     ASSET_KIND_OTHER) {
                     gui_message(T(STR_034),
@@ -2839,22 +2990,28 @@ static bool add_asset_screen(AddContext* ctx) {
         gui_text(GUI_W - 72 - gui_text_width(relpos, 24), 340, 24,
                  COL_FAINT, relpos);
         const int list_y = 470, row_h = 92;
-        int first = selected >= 6 ? selected - 5 : 0;
-        for (int i = first; i < rel->asset_count && i < first + 6;
-             i++) {
+        list_view_clamp(&view, rel->asset_count, 6);
+        long long elapsed = rel->asset_count > 0
+            ? marquee_clock_ms(&clock, view.sel,
+                               rel->assets[view.sel].name)
+            : 0;
+        gui_list_position(GUI_W - 72, 420, rel->asset_count,
+                          view.sel);
+        for (int i = view.top;
+             i < rel->asset_count && i < view.top + 6; i++) {
             ReleaseAsset* asset = &rel->assets[i];
-            int y = list_y + (i - first) * row_h;
-            bool focus = i == selected;
+            int y = list_y + (i - view.top) * row_h;
+            bool focus = i == view.sel;
             AssetKind kind = infer_asset_kind(asset->name);
             gui_round_rect(72, y, GUI_W - 144, row_h - 14, 20,
                            focus ? COL_CARD_HI : COL_CARD);
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
-            gui_text_clip(116, y + 20, 32,
-                          kind == ASSET_KIND_OTHER ? COL_FAINT
-                                                   : COL_TEXT,
-                          asset->name, 1180);
+            gui_text_marquee(116, y + 20, 32,
+                             kind == ASSET_KIND_OTHER ? COL_FAINT
+                                                      : COL_TEXT,
+                             asset->name, 1180, focus, elapsed);
             const char* kind_label = kind == ASSET_KIND_NRO ? "nro" :
                                      kind == ASSET_KIND_ZIP ? "zip" :
                                                               T(STR_039);
@@ -2870,6 +3027,8 @@ static bool add_asset_screen(AddContext* ctx) {
                 snprintf(size, sizeof(size), "-");
             gui_text(GUI_W - 72 - 200, y + 24, 28, COL_SUB, size);
         }
+        gui_list_scrollbar(list_y, 6 * row_h - 14,
+                           rel->asset_count, 6, view.top);
         if (rel->asset_count == 0)
             gui_text(72, list_y + 20, 32, COL_SUB,
                      T(STR_040));
@@ -2975,7 +3134,10 @@ static bool search_flow(void) {
         free(mem.buf);
         log_line("search \"%s\": %d result(s)", query, result_count);
 
-        int selected = 0;
+        ListView view;
+        list_view_init(&view);
+        MarqueeClock clock;
+        marquee_clock_reset(&clock);
         bool research = false;
         for (;;) {
             if (!appletMainLoop())
@@ -2993,24 +3155,24 @@ static bool search_flow(void) {
                 break;
             }
             if (result_count > 0) {
-                if (in.down & HidNpadButton_Up)
-                    selected = (selected + result_count - 1) %
-                               result_count;
-                if (in.down & HidNpadButton_Down)
-                    selected = (selected + 1) % result_count;
+                list_view_clamp(&view, result_count, 5);
+                if (in.nav_dir)
+                    list_view_move(&view, result_count, 5,
+                                   in.nav_dir);
                 const int list_y = 430, row_h = 104;
                 if (in.tapped) {
-                    int idx = (in.tap_y - list_y) / row_h;
-                    int first = selected >= 5 ? selected - 4 : 0;
-                    idx += first;
-                    if (idx >= 0 && idx < result_count) {
-                        if (idx == selected)
+                    int row = (in.tap_y - list_y) / row_h;
+                    int idx = view.top + row;
+                    if (in.tap_y >= list_y && row >= 0 && row < 5 &&
+                        idx >= 0 && idx < result_count) {
+                        if (idx == view.sel)
                             in.down |= HidNpadButton_A;
                         else
-                            selected = idx;
+                            view.sel = idx;
                     }
                 }
-                SearchRepo* sel = &results[selected];
+                list_view_clamp(&view, result_count, 5);
+                SearchRepo* sel = &results[view.sel];
                 if (in.down & HidNpadButton_Y) {
                     if (bookmark_exists(g_bookmarks,
                                         g_bookmark_count,
@@ -3051,19 +3213,26 @@ static bool search_flow(void) {
                      result_count);
             gui_text(72, 340, 28, COL_SUB, sub);
             const int list_y = 430, row_h = 104;
-            int first = selected >= 5 ? selected - 4 : 0;
-            for (int i = first;
-                 i < result_count && i < first + 5; i++) {
+            list_view_clamp(&view, result_count, 5);
+            long long elapsed = result_count > 0
+                ? marquee_clock_ms(&clock, view.sel,
+                                   results[view.sel].full_name)
+                : 0;
+            gui_list_position(GUI_W - 72, 340, result_count,
+                              view.sel);
+            for (int i = view.top;
+                 i < result_count && i < view.top + 5; i++) {
                 SearchRepo* repo = &results[i];
-                int y = list_y + (i - first) * row_h;
-                bool focus = i == selected;
+                int y = list_y + (i - view.top) * row_h;
+                bool focus = i == view.sel;
                 gui_round_rect(72, y, GUI_W - 144, row_h - 14, 20,
                                focus ? COL_CARD_HI : COL_CARD);
                 if (focus)
                     gui_round_outline(72, y, GUI_W - 144,
                                       row_h - 14, 20, COL_ACCENT2);
-                gui_text_clip(116, y + 14, 32, COL_TEXT,
-                              repo->full_name, 1050);
+                gui_text_marquee(116, y + 14, 32, COL_TEXT,
+                                 repo->full_name, 1050, focus,
+                                 elapsed);
                 char meta[256];
                 snprintf(meta, sizeof(meta), "★ %ld%s%s",
                          repo->stars,
@@ -3073,9 +3242,10 @@ static bool search_flow(void) {
                          gui_text_width(meta, 28), y + 18, 28,
                          COL_AMBER, meta);
                 if (repo->description[0])
-                    gui_text_clip(116, y + 58, 24, COL_SUB,
-                                  repo->description,
-                                  GUI_W - 144 - 88);
+                    gui_text_marquee(116, y + 58, 24, COL_SUB,
+                                     repo->description,
+                                     GUI_W - 144 - 88, focus,
+                                     elapsed);
                 if (find_tool_by_repo(repo->full_name) >= 0)
                     gui_badge(GUI_W - 72 - 300, y + 52, T(STR_061),
                               COL_GREEN, COL_BLACK);
@@ -3086,6 +3256,8 @@ static bool search_flow(void) {
                               T(STR_062), COL_BLUE,
                               COL_BLACK);
             }
+            gui_list_scrollbar(list_y, 5 * row_h - 14,
+                               result_count, 5, view.top);
             if (result_count == 0)
                 gui_text(72, list_y + 20, 32, COL_SUB,
                          T(STR_063));
@@ -3109,7 +3281,10 @@ static bool search_flow(void) {
 // registered tool should be opened (index or -1).
 static int bookmarks_screen(int* open_tool) {
     *open_tool = -1;
-    int selected = 0;
+    ListView view;
+    list_view_init(&view);
+    MarqueeClock clock;
+    marquee_clock_reset(&clock);
     for (;;) {
         if (!appletMainLoop())
             return 0;
@@ -3126,36 +3301,32 @@ static int bookmarks_screen(int* open_tool) {
             continue;
         }
         if (g_bookmark_count > 0) {
-            if (selected >= g_bookmark_count)
-                selected = g_bookmark_count - 1;
-            if (in.down & HidNpadButton_Up)
-                selected = (selected + g_bookmark_count - 1) %
-                           g_bookmark_count;
-            if (in.down & HidNpadButton_Down)
-                selected = (selected + 1) % g_bookmark_count;
+            list_view_clamp(&view, g_bookmark_count, 5);
+            if (in.nav_dir)
+                list_view_move(&view, g_bookmark_count, 5,
+                               in.nav_dir);
             const int list_y = 430, row_h = 104;
             if (in.tapped) {
-                int idx = (in.tap_y - list_y) / row_h;
-                int first = selected >= 5 ? selected - 4 : 0;
-                idx += first;
-                if (idx >= 0 && idx < g_bookmark_count) {
-                    if (idx == selected)
+                int row = (in.tap_y - list_y) / row_h;
+                int idx = view.top + row;
+                if (in.tap_y >= list_y && row >= 0 && row < 5 &&
+                    idx >= 0 && idx < g_bookmark_count) {
+                    if (idx == view.sel)
                         in.down |= HidNpadButton_A;
                     else
-                        selected = idx;
+                        view.sel = idx;
                 }
             }
-            Bookmark* sel = &g_bookmarks[selected];
+            list_view_clamp(&view, g_bookmark_count, 5);
+            Bookmark* sel = &g_bookmarks[view.sel];
             if (in.down & HidNpadButton_Y) {
                 char body[512];
                 snprintf(body, sizeof(body),
                          T(STR_065),
                          sel->name, sel->repo);
                 if (gui_confirm(T(STR_066), body, T(STR_067))) {
-                    bookmark_remove(selected);
-                    if (selected >= g_bookmark_count &&
-                        selected > 0)
-                        selected--;
+                    bookmark_remove(view.sel);
+                    list_view_clamp(&view, g_bookmark_count, 5);
                 }
                 continue;
             }
@@ -3183,22 +3354,28 @@ static int bookmarks_screen(int* open_tool) {
         snprintf(sub, sizeof(sub), T(STR_068), g_bookmark_count);
         gui_text(72, 340, 28, COL_SUB, sub);
         const int list_y = 430, row_h = 104;
-        int first = selected >= 5 ? selected - 4 : 0;
-        for (int i = first;
-             i < g_bookmark_count && i < first + 5; i++) {
+        list_view_clamp(&view, g_bookmark_count, 5);
+        long long elapsed = g_bookmark_count > 0
+            ? marquee_clock_ms(&clock, view.sel,
+                               g_bookmarks[view.sel].repo)
+            : 0;
+        gui_list_position(GUI_W - 72, 340, g_bookmark_count,
+                          view.sel);
+        for (int i = view.top;
+             i < g_bookmark_count && i < view.top + 5; i++) {
             Bookmark* bm = &g_bookmarks[i];
-            int y = list_y + (i - first) * row_h;
-            bool focus = i == selected;
+            int y = list_y + (i - view.top) * row_h;
+            bool focus = i == view.sel;
             gui_round_rect(72, y, GUI_W - 144, row_h - 14, 20,
                            focus ? COL_CARD_HI : COL_CARD);
             if (focus)
                 gui_round_outline(72, y, GUI_W - 144, row_h - 14,
                                   20, COL_ACCENT2);
             gui_text(116, y + 14, 32, COL_AMBER, "★");
-            gui_text_clip(176, y + 14, 32, COL_TEXT, bm->name,
-                          1000);
-            gui_text_clip(176, y + 58, 24, COL_SUB, bm->repo,
-                          1000);
+            gui_text_marquee(176, y + 14, 32, COL_TEXT, bm->name,
+                             1000, focus, elapsed);
+            gui_text_marquee(176, y + 58, 24, COL_SUB, bm->repo,
+                             1000, focus, elapsed);
             if (find_tool_by_repo(bm->repo) >= 0)
                 gui_badge(GUI_W - 72 - 300, y + 26, T(STR_061),
                           COL_GREEN, COL_BLACK);
@@ -3206,6 +3383,8 @@ static int bookmarks_screen(int* open_tool) {
                 gui_badge(GUI_W - 72 - 340, y + 26, T(STR_069),
                           COL_LINE, COL_SUB);
         }
+        gui_list_scrollbar(list_y, 5 * row_h - 14,
+                           g_bookmark_count, 5, view.top);
         if (g_bookmark_count == 0) {
             gui_text(72, list_y + 20, 32, COL_SUB,
                      T(STR_070));
@@ -3254,11 +3433,7 @@ static void font_picker_screen(void) {
                 gui_font_select(original);
             return;
         }
-        int move = 0;
-        if (in.down & HidNpadButton_Up)
-            move = -1;
-        if (in.down & HidNpadButton_Down)
-            move = 1;
+        int move = in.nav_dir;
         const int list_y = 340, row_h = 104;
         if (in.tapped) {
             int idx = (in.tap_y - list_y) / row_h;
@@ -3354,11 +3529,7 @@ static void language_picker_screen(void) {
             g_lang = original;
             return;
         }
-        int move = 0;
-        if (in.down & HidNpadButton_Up)
-            move = -1;
-        if (in.down & HidNpadButton_Down)
-            move = 1;
+        int move = in.nav_dir;
         const int list_y = 340, row_h = 104;
         if (in.tapped) {
             int idx = (in.tap_y - list_y) / row_h;
@@ -3422,10 +3593,15 @@ static void language_picker_screen(void) {
 static int home_screen(int* open_tool) {
     *open_tool = -1;
     // Focus rows: 0 search, 1 URL, 2 tools, 3 bookmarks,
-    // 4 font picker, 5 language picker, then bookmark shortcuts.
+    // 4 backup manager, 5 file manager, 6 font picker,
+    // 7 language picker, then bookmark shortcuts. All eight
+    // actions fit on screen (compact rows), so no scrolling is
+    // needed here; the full bookmark list scrolls in its tab.
     int selected = 0;
+    MarqueeClock clock;
+    marquee_clock_reset(&clock);
     for (;;) {
-        int rows = 6 + (g_bookmark_count < 4 ? g_bookmark_count : 4);
+        int rows = 8 + (g_bookmark_count < 4 ? g_bookmark_count : 4);
         if (selected >= rows)
             selected = rows - 1;
         if (!appletMainLoop())
@@ -3451,23 +3627,35 @@ static int home_screen(int* open_tool) {
                             : T(STR_089));
             continue;
         }
-        if (in.down & HidNpadButton_Up)
-            selected = (selected + rows - 1) % rows;
-        if (in.down & HidNpadButton_Down)
-            selected = (selected + 1) % rows;
+        if (in.nav_dir)
+            selected = (selected + in.nav_dir + rows) % rows;
         if (in.down & HidNpadButton_X) {
             // Check all from home too.
             check_all_gui();
             continue;
         }
-        const int list_y = 292, row_h = 100;
+        const int list_y = 252, row_h = 78;
         if (in.tapped) {
-            int idx = (in.tap_y - list_y) / row_h;
-            if (idx >= 0 && idx < rows && in.tap_x < 1180) {
-                if (idx == selected)
-                    in.down |= HidNpadButton_A;
-                else
-                    selected = idx;
+            if (in.tap_x < 1180) {
+                int idx = (in.tap_y - list_y) / row_h;
+                if (in.tap_y >= list_y && idx >= 0 && idx < 8) {
+                    if (idx == selected)
+                        in.down |= HidNpadButton_A;
+                    else
+                        selected = idx;
+                }
+            } else {
+                // Bookmark shortcuts (right column).
+                int shown = g_bookmark_count < 4
+                                ? g_bookmark_count : 4;
+                int idx = (in.tap_y - (list_y + 48)) / row_h;
+                if (in.tap_y >= list_y + 48 && idx >= 0 &&
+                    idx < shown) {
+                    if (8 + idx == selected)
+                        in.down |= HidNpadButton_A;
+                    else
+                        selected = 8 + idx;
+                }
             }
         }
         if (in.down & HidNpadButton_A) {
@@ -3482,11 +3670,15 @@ static int home_screen(int* open_tool) {
             } else if (selected == 3) {
                 return 2;
             } else if (selected == 4) {
-                font_picker_screen();
+                backups_screen();
             } else if (selected == 5) {
+                filer_screen();
+            } else if (selected == 6) {
+                font_picker_screen();
+            } else if (selected == 7) {
                 language_picker_screen();
             } else {
-                Bookmark* bm = &g_bookmarks[selected - 6];
+                Bookmark* bm = &g_bookmarks[selected - 8];
                 int existing = find_tool_by_repo(bm->repo);
                 if (existing >= 0) {
                     *open_tool = existing;
@@ -3505,24 +3697,27 @@ static int home_screen(int* open_tool) {
             continue;
         gui_topbar(0);
         // Left column: actions.
-        struct { const char* title; const char* sub; } actions[6] = {
+        struct { const char* title; const char* sub; } actions[8] = {
             { T(STR_090), T(STR_091) },
             { T(STR_092), T(STR_093) },
             { T(STR_002), T(STR_094) },
             { T(STR_003), T(STR_095) },
+            { T(STR_161), T(STR_163) },
+            { T(STR_162), T(STR_164) },
             { T(STR_082), T(STR_096) },
             { T(STR_155), T(STR_156) },
         };
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 8; i++) {
             int y = list_y + i * row_h;
             bool focus = selected == i;
-            gui_round_rect(72, y, 1080, row_h - 16, 24,
+            gui_round_rect(72, y, 1080, row_h - 14, 24,
                            focus ? COL_CARD_HI : COL_CARD);
             if (focus)
-                gui_round_outline(72, y, 1080, row_h - 16, 24,
+                gui_round_outline(72, y, 1080, row_h - 14, 24,
                                   COL_ACCENT2);
-            gui_text(124, y + 10, 36, COL_TEXT, actions[i].title);
-            gui_text(124, y + 54, 24, COL_SUB, actions[i].sub);
+            gui_text(124, y + 5, 32, COL_TEXT, actions[i].title);
+            gui_text_clip(124, y + 40, 24, COL_SUB, actions[i].sub,
+                          900);
             if (i == 2) {
                 int updates = gui_updates_known();
                 char badge[96];
@@ -3535,7 +3730,7 @@ static int home_screen(int* open_tool) {
                     snprintf(badge, sizeof(badge), T(STR_099),
                              g_tool_count);
                 int bw = gui_text_width(badge, 24) + 36;
-                gui_badge(72 + 1080 - bw - 28, y + 24, badge,
+                gui_badge(72 + 1080 - bw - 28, y + 12, badge,
                           updates > 0 ? COL_GREEN : COL_LINE,
                           updates > 0 ? COL_BLACK : COL_SUB);
             }
@@ -3544,7 +3739,7 @@ static int home_screen(int* open_tool) {
                 snprintf(badge, sizeof(badge), T(STR_068),
                          g_bookmark_count);
                 int bw = gui_text_width(badge, 24) + 36;
-                gui_badge(72 + 1080 - bw - 28, y + 24, badge,
+                gui_badge(72 + 1080 - bw - 28, y + 12, badge,
                           COL_LINE, COL_SUB);
             }
         }
@@ -3561,17 +3756,23 @@ static int home_screen(int* open_tool) {
             for (int i = 0; i < shown; i++) {
                 Bookmark* bm = &g_bookmarks[i];
                 int y = list_y + 48 + i * row_h;
-                bool focus = selected == 6 + i;
-                gui_round_rect(rx, y, rw, row_h - 16, 24,
+                bool focus = selected == 8 + i;
+                gui_round_rect(rx, y, rw, row_h - 14, 24,
                                focus ? COL_CARD_HI : COL_CARD);
                 if (focus)
-                    gui_round_outline(rx, y, rw, row_h - 16, 24,
+                    gui_round_outline(rx, y, rw, row_h - 14, 24,
                                       COL_ACCENT2);
-                gui_text(rx + 36, y + 14, 32, COL_AMBER, "★");
-                gui_text_clip(rx + 92, y + 14, 32, COL_TEXT,
-                              bm->name, rw - 130);
-                gui_text_clip(rx + 92, y + 56, 24, COL_SUB,
-                              bm->repo, rw - 130);
+                long long elapsed = marquee_clock_ms(
+                    &clock, selected,
+                    selected >= 8
+                        ? g_bookmarks[selected - 8].repo : "");
+                gui_text(rx + 36, y + 5, 32, COL_AMBER, "★");
+                gui_text_marquee(rx + 92, y + 5, 32, COL_TEXT,
+                                 bm->name, rw - 130, focus,
+                                 elapsed);
+                gui_text_marquee(rx + 92, y + 40, 24, COL_SUB,
+                                 bm->repo, rw - 130, focus,
+                                 elapsed);
             }
         }
         if (g_notice[0])
@@ -3638,13 +3839,15 @@ static void tool_badges(const Tool* tool, int x, int y) {
 
 // Tool list. Returns 0 exit, 1 home, 2 bookmarks, 3 detail.
 static int tools_screen(int* selected_io, int* open_tool) {
-    int selected = *selected_io;
+    ListView view;
+    list_view_init(&view);
+    view.sel = *selected_io;
+    list_view_clamp(&view, g_tool_count, 5);
+    MarqueeClock clock;
+    marquee_clock_reset(&clock);
     *open_tool = -1;
     for (;;) {
-        if (selected >= g_tool_count)
-            selected = g_tool_count - 1;
-        if (selected < 0)
-            selected = 0;
+        list_view_clamp(&view, g_tool_count, 5);
         if (!appletMainLoop())
             return 0;
         GuiInput in = gui_poll();
@@ -3655,30 +3858,28 @@ static int tools_screen(int* selected_io, int* open_tool) {
         if (in.down & HidNpadButton_Plus)
             return 0;
         if (in.down & HidNpadButton_B) {
-            *selected_io = selected;
+            *selected_io = view.sel;
             return 1;
         }
         if (g_tool_count > 0) {
-            if (in.down & HidNpadButton_Up)
-                selected = (selected + g_tool_count - 1) %
-                           g_tool_count;
-            if (in.down & HidNpadButton_Down)
-                selected = (selected + 1) % g_tool_count;
+            if (in.nav_dir)
+                list_view_move(&view, g_tool_count, 5, in.nav_dir);
             const int list_y = 300, row_h = 118;
             if (in.tapped) {
-                int idx = (in.tap_y - list_y) / row_h;
-                int first = selected >= 5 ? selected - 4 : 0;
-                idx += first;
-                if (idx >= 0 && idx < g_tool_count) {
-                    if (idx == selected)
+                int row = (in.tap_y - list_y) / row_h;
+                int idx = view.top + row;
+                if (in.tap_y >= list_y && row >= 0 && row < 5 &&
+                    idx >= 0 && idx < g_tool_count) {
+                    if (idx == view.sel)
                         in.down |= HidNpadButton_A;
                     else
-                        selected = idx;
+                        view.sel = idx;
                 }
             }
+            list_view_clamp(&view, g_tool_count, 5);
             if (in.down & HidNpadButton_A) {
-                *selected_io = selected;
-                *open_tool = selected;
+                *selected_io = view.sel;
+                *open_tool = view.sel;
                 return 3;
             }
         }
@@ -3688,8 +3889,9 @@ static int tools_screen(int* selected_io, int* open_tool) {
         }
         if (in.down & HidNpadButton_Y) {
             if (add_by_url_flow()) {
-                *selected_io = g_tool_count - 1;
-                selected = *selected_io;
+                view.sel = g_tool_count - 1;
+                *selected_io = view.sel;
+                list_view_clamp(&view, g_tool_count, 5);
             }
             continue;
         }
@@ -3698,12 +3900,18 @@ static int tools_screen(int* selected_io, int* open_tool) {
         gui_topbar(1);
         gui_text(72, 272 - 44, 28, COL_FAINT, ""); // spacing anchor
         const int list_y = 300, row_h = 118;
-        int first = selected >= 5 ? selected - 4 : 0;
-        for (int i = first; i < g_tool_count && i < first + 5; i++) {
+        list_view_clamp(&view, g_tool_count, 5);
+        long long elapsed = g_tool_count > 0
+            ? marquee_clock_ms(&clock, view.sel,
+                               g_tools[view.sel].repo)
+            : 0;
+        gui_list_position(GUI_W - 72, 256, g_tool_count, view.sel);
+        for (int i = view.top;
+             i < g_tool_count && i < view.top + 5; i++) {
             Tool* tool = &g_tools[i];
             const Target* target = current_target(tool);
-            int y = list_y + (i - first) * row_h;
-            bool focus = i == selected;
+            int y = list_y + (i - view.top) * row_h;
+            bool focus = i == view.sel;
             gui_round_rect(72, y, GUI_W - 144, row_h - 16, 24,
                            focus ? COL_CARD_HI : COL_CARD);
             if (focus)
@@ -3721,10 +3929,10 @@ static int tools_screen(int* selected_io, int* open_tool) {
             int iw = gui_text_width(initial, 32);
             gui_text(104 + (66 - iw) / 2, y + 30, 32, COL_WHITE,
                      initial);
-            gui_text_clip(204, y + 14, 36, COL_TEXT, tool->name,
-                          620);
-            gui_text_clip(204, y + 60, 24, COL_FAINT, tool->repo,
-                          620);
+            gui_text_marquee(204, y + 14, 36, COL_TEXT, tool->name,
+                             620, focus, elapsed);
+            gui_text_marquee(204, y + 60, 24, COL_FAINT, tool->repo,
+                             620, focus, elapsed);
             char vers[256];
             snprintf(vers, sizeof(vers), "%s  →  %s",
                      tool->installed[0] ? tool->installed : "?",
@@ -3733,6 +3941,8 @@ static int tools_screen(int* selected_io, int* open_tool) {
             gui_text(880, y + 30, 32, COL_TEXT, vers);
             tool_badges(tool, 1330, y + 30);
         }
+        gui_list_scrollbar(list_y, 5 * row_h - 16, g_tool_count, 5,
+                           view.top);
         if (g_notice[0])
             gui_text_clip(72, GUI_H - 176, 28, COL_AMBER, g_notice,
                           GUI_W - 144);
@@ -4167,6 +4377,12 @@ int main(void) {
         }
         log_line("language: %s", g_lang ? "en" : "ja");
     }
+    // Backup cap + file-manager protection settings (last valid
+    // line wins; defaults unlimited / protection ON).
+    g_backup_cap = parse_backup_cap_setting(config);
+    g_filer_protect = parse_filer_protect_setting(config);
+    log_line("backup cap: %d (0 = unlimited), filer protection: %s",
+             g_backup_cap, g_filer_protect ? "on" : "off");
     // Self-update setting: "# gh-updater: self_repo=owner/repo".
     char self_repo[160] = {0};
     int self_state = parse_self_repo(config, self_repo,

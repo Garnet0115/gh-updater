@@ -974,6 +974,236 @@ int main(void) {
         CHECK(version_cmp("1.0.0-beta", "1.0.0") < 0);
     }
 
+    // ---- v1.0.5: list scrolling window (hen-switcher ListView).
+    {
+        ListView v;
+        list_view_init(&v);
+        CHECK(v.sel == 0 && v.top == 0);
+        for (int i = 0; i < 6; i++)
+            list_view_move(&v, 12, 5, 1);
+        CHECK(v.sel == 6 && v.top == 2); // window follows
+        list_view_move(&v, 12, 5, -1);
+        CHECK(v.sel == 5 && v.top == 2);
+        list_view_init(&v);
+        list_view_move(&v, 12, 5, -1); // wrap to the end
+        CHECK(v.sel == 11 && v.top == 7);
+        list_view_move(&v, 12, 5, 1); // wrap back to the start
+        CHECK(v.sel == 0 && v.top == 0);
+        v.sel = 11;
+        v.top = 7;
+        list_view_clamp(&v, 3, 5); // list shrank under selection
+        CHECK(v.sel == 2 && v.top == 0);
+        list_view_clamp(&v, 0, 5);
+        CHECK(v.sel == 0 && v.top == 0);
+        list_view_move(&v, 0, 5, 1);
+        CHECK(v.sel == 0 && v.top == 0);
+        int ty = -1, th = -1;
+        list_scrollbar(12, 5, 0, 500, &ty, &th);
+        CHECK(ty == 0 && th == 208);
+        list_scrollbar(12, 5, 7, 500, &ty, &th);
+        CHECK(ty == 292 && th == 208);
+        list_scrollbar(5, 5, 0, 500, &ty, &th); // fits: full track
+        CHECK(ty == 0 && th == 500);
+        list_scrollbar(100, 5, 95, 500, &ty, &th); // min thumb
+        CHECK(th == 25 && ty == 475);
+    }
+
+    // ---- v1.0.5: marquee timing / offset.
+    {
+        // Fits: never scrolls.
+        CHECK(marquee_max_offset(400, 400) == 0);
+        CHECK(marquee_max_offset(300, 400) == 0);
+        CHECK(marquee_cycle_ms(300, 400) == 0);
+        MarqueeState ms = marquee_eval(5000, 300, 400);
+        CHECK(ms.offset == 0 && !ms.scrolling);
+        // Overflow 600px at 110px/s: leg = ceil(600000/110) ms.
+        CHECK(marquee_max_offset(1000, 400) == 600);
+        CHECK(marquee_scroll_ms(1000, 400) == 5455);
+        CHECK(marquee_cycle_ms(1000, 400) ==
+              MARQUEE_DELAY_MS + 5455 + MARQUEE_PAUSE_MS + 5455);
+        ms = marquee_eval(0, 1000, 400); // start rest (ellipsis)
+        CHECK(ms.offset == 0 && !ms.scrolling);
+        ms = marquee_eval(MARQUEE_DELAY_MS - 1, 1000, 400);
+        CHECK(ms.offset == 0 && !ms.scrolling);
+        ms = marquee_eval(MARQUEE_DELAY_MS, 1000, 400);
+        CHECK(ms.offset == 0 && ms.scrolling);
+        // ~110px after one second of scrolling.
+        ms = marquee_eval(MARQUEE_DELAY_MS + 1000, 1000, 400);
+        CHECK(ms.scrolling && ms.offset >= 105 && ms.offset <= 115);
+        // End of the leg + pause: end fully revealed.
+        ms = marquee_eval(MARQUEE_DELAY_MS + 5455, 1000, 400);
+        CHECK(ms.offset == 600 && ms.scrolling);
+        ms = marquee_eval(MARQUEE_DELAY_MS + 5455 +
+                              MARQUEE_PAUSE_MS - 1,
+                          1000, 400);
+        CHECK(ms.offset == 600 && ms.scrolling);
+        // Scrolling back.
+        ms = marquee_eval(MARQUEE_DELAY_MS + 5455 +
+                              MARQUEE_PAUSE_MS + 2727,
+                          1000, 400);
+        CHECK(ms.scrolling && ms.offset > 250 && ms.offset < 350);
+        // Cycle wraps to the rest phase.
+        ms = marquee_eval(marquee_cycle_ms(1000, 400), 1000, 400);
+        CHECK(ms.offset == 0 && !ms.scrolling);
+        ms = marquee_eval(marquee_cycle_ms(1000, 400) +
+                              MARQUEE_DELAY_MS + 1000,
+                          1000, 400);
+        CHECK(ms.scrolling && ms.offset >= 105 && ms.offset <= 115);
+    }
+
+    // ---- v1.0.5: backup cap pruning (per tool, newest exempt).
+    {
+        BackupCapItem items[] = {
+            { "tool-a", 100, false }, { "tool-a", 90, false },
+            { "tool-a", 80, false },  { "tool-a", 70, false },
+            { "tool-a", 60, false },  { "tool-b", 50, false },
+            { "tool-b", 40, false },  { "tool-b", 30, false },
+            { "tool-b", 20, false },
+        };
+        bool flags[9];
+        // Unlimited: nothing pruned.
+        CHECK(backup_cap_prune_select(items, 9, 0, flags) == 0);
+        // Cap 3: A keeps newest(100, exempt) + 90/80/70, deletes
+        // 60. B keeps newest(50) + 40/30/20, deletes nothing.
+        CHECK(backup_cap_prune_select(items, 9, 3, flags) == 1);
+        CHECK(flags[4] && !flags[0] && !flags[1] && !flags[8]);
+        // Cap 1: newest + 1 older per tool.
+        CHECK(backup_cap_prune_select(items, 9, 1, flags) == 5);
+        CHECK(!flags[0] && !flags[1] && flags[2] && flags[3] &&
+              flags[4]);
+        CHECK(!flags[5] && !flags[6] && flags[7] && flags[8]);
+        // Caller-exempt oldest (the backup an update relied on)
+        // is kept and does not count: cap 3 now deletes nothing.
+        items[4].exempt = true;
+        CHECK(backup_cap_prune_select(items, 9, 3, flags) == 0);
+        items[4].exempt = false;
+        // A single backup is always the newest: never pruned.
+        BackupCapItem one[] = { { "solo", 10, false } };
+        bool one_flag[1];
+        CHECK(backup_cap_prune_select(one, 1, 3, one_flag) == 0);
+        CHECK(!one_flag[0]);
+        // Equal mtimes: earlier-listed is the newest.
+        BackupCapItem ties[] = {
+            { "t", 10, false }, { "t", 10, false },
+            { "t", 10, false },
+        };
+        bool tie_flags[3];
+        CHECK(backup_cap_prune_select(ties, 3, 1, tie_flags) == 1);
+        CHECK(!tie_flags[0] && !tie_flags[1] && tie_flags[2]);
+        // Cap values / cycling / setting parse.
+        CHECK(backup_cap_value_valid(0) && backup_cap_value_valid(3) &&
+              backup_cap_value_valid(5) &&
+              backup_cap_value_valid(10));
+        CHECK(!backup_cap_value_valid(1) &&
+              !backup_cap_value_valid(-3));
+        CHECK(backup_cap_next_value(0) == 3);
+        CHECK(backup_cap_next_value(3) == 5);
+        CHECK(backup_cap_next_value(5) == 10);
+        CHECK(backup_cap_next_value(10) == 0);
+        CHECK(parse_backup_cap_setting("") == 0);
+        CHECK(parse_backup_cap_setting(
+                  "# gh-updater: backup_cap=3\n") == 3);
+        CHECK(parse_backup_cap_setting(
+                  "# gh-updater: backup_cap=3\n"
+                  "# gh-updater: backup_cap=10\n") == 10);
+        CHECK(parse_backup_cap_setting(
+                  "# gh-updater: backup_cap=7\n") == 0);
+        CHECK(parse_backup_cap_setting(
+                  "# gh-updater: backup_cap=5\n"
+                  "# gh-updater: backup_cap=bogus\n") == 5);
+    }
+
+    // ---- v1.0.5: backup deletion path safety.
+    {
+        CHECK(backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow/0.8.2"));
+        CHECK(backup_path_ok(
+            "sdmc:/switch/nx2-flow-updater-backup/0.7.4"));
+        // Roots themselves and tool folders are not deletable.
+        CHECK(!backup_path_ok("sdmc:/switch/gh-updater-backup"));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow"));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/nx2-flow-updater-backup"));
+        // Deeper paths, traversal, trailing slash, outside.
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow/0.8.2/x"));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/../kaihen"));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow/.."));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow/."));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup/nx2-flow/0.8.2/"));
+        CHECK(!backup_path_ok("sdmc:/kaihen"));
+        CHECK(!backup_path_ok("sdmc:/switch/gh-updater/tools.txt"));
+        CHECK(!backup_path_ok(
+            "sdmc:/switch/gh-updater-backup2/nx2-flow/0.8.2"));
+        CHECK(!backup_path_ok(NULL));
+        CHECK(!backup_path_ok(""));
+    }
+
+    // ---- v1.0.5: filer path safety / protection.
+    {
+        CHECK(filer_path_ok("sdmc:/"));
+        CHECK(filer_path_ok("sdmc:/switch/gh-updater/tools.txt"));
+        CHECK(!filer_path_ok("sdmc:/switch/../kaihen"));
+        CHECK(!filer_path_ok("sdmc:/switch/./x"));
+        CHECK(!filer_path_ok("sdmc:/switch//x"));
+        CHECK(!filer_path_ok("sdmc:/switch/"));
+        CHECK(!filer_path_ok("/switch/x"));
+        CHECK(!filer_path_ok("sdmc:\\switch\\x"));
+        CHECK(!filer_path_ok(NULL));
+        // Protected: live set, hbmenu, own folder (and inside).
+        CHECK(filer_protected("sdmc:/"));
+        CHECK(filer_protected("sdmc:/kaihen"));
+        CHECK(filer_protected("sdmc:/kaihen/hen/main"));
+        CHECK(filer_protected("sdmc:/hbmenu.nro"));
+        CHECK(filer_protected("sdmc:/switch/gh-updater"));
+        CHECK(filer_protected("sdmc:/switch/gh-updater/tools.txt"));
+        CHECK(filer_protected("sdmc:/switch/../kaihen"));
+        // Not protected: lookalikes and other tools.
+        CHECK(!filer_protected("sdmc:/kaihen2"));
+        CHECK(!filer_protected("sdmc:/hbmenu.nro.bak"));
+        CHECK(!filer_protected("sdmc:/switch/gh-updater2"));
+        CHECK(!filer_protected("sdmc:/switch/hen-switcher"));
+        CHECK(!filer_protected("sdmc:/switch/gh-updater-backup"));
+        CHECK(!filer_protected("sdmc:/games/x.nro"));
+        // Warn paths.
+        CHECK(filer_warn_path("sdmc:/switch/other-tool/x.nro"));
+        CHECK(filer_warn_path("sdmc:/kaihen.prev-20270101-000000"));
+        CHECK(!filer_warn_path("sdmc:/kaihen")); // protected, not warn
+        CHECK(!filer_warn_path("sdmc:/games/x.nro"));
+        // Names.
+        CHECK(filer_name_ok("new folder"));
+        CHECK(filer_name_ok("game.nro"));
+        CHECK(!filer_name_ok(""));
+        CHECK(!filer_name_ok("."));
+        CHECK(!filer_name_ok(".."));
+        CHECK(!filer_name_ok("a/b"));
+        CHECK(!filer_name_ok("a:b"));
+        CHECK(!filer_name_ok("trailing."));
+        CHECK(!filer_name_ok("trailing "));
+        // Into-itself and sort order.
+        CHECK(filer_within("sdmc:/a", "sdmc:/a"));
+        CHECK(filer_within("sdmc:/a", "sdmc:/a/b/c"));
+        CHECK(!filer_within("sdmc:/a", "sdmc:/ab"));
+        CHECK(filer_sort_cmp(true, "zzz", false, "aaa") < 0);
+        CHECK(filer_sort_cmp(false, "aaa", true, "zzz") > 0);
+        CHECK(filer_sort_cmp(false, "Apple", false, "banana") < 0);
+        CHECK(filer_sort_cmp(false, "same", false, "SAME") == 0);
+        // Protection setting parse (default ON).
+        CHECK(parse_filer_protect_setting("") == 1);
+        CHECK(parse_filer_protect_setting(
+                  "# gh-updater: filer_protect=off\n") == 0);
+        CHECK(parse_filer_protect_setting(
+                  "# gh-updater: filer_protect=off\n"
+                  "# gh-updater: filer_protect=on\n") == 1);
+        CHECK(parse_filer_protect_setting(
+                  "# gh-updater: filer_protect=bogus\n") == 1);
+    }
+
     printf(failures ? "%d FAILURES\n" : "all host tests passed\n", failures);
     return failures ? 1 : 0;
 }
