@@ -231,6 +231,13 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 - 更新対象ツールの作者のみなさん（nx2-flow、S2-Loader、SeedSwap、
   HEN Switcherほか）
 
+## 作者について
+
+日本在住、自称アイデアマンです。
+興味と発想力はあるとは思いますが、プログラミングが全然できないので、そっち方面は頼れる相棒に任せてます。
+世界中の先駆者に敬意を。
+そしてみんなの意見や、気になるエッジケースはドシドシ連絡ください。
+
 ## ライセンス
 
 GPL-3.0-or-later（[LICENSE](LICENSE)）。
@@ -300,3 +307,7 @@ level-1 kanji (2965 chars), so external text such as GitHub
 repository descriptions renders almost completely. Text is baked
 at exactly the sizes the UI draws (24/28/32/36/42/46 px), so
 there is no scaling blur.
+
+## About the author
+
+I live in Japan and call myself an ideas man. I think I have curiosity and imagination, but I can't program at all, so I leave that side to my reliable partner. Respect to the pioneers around the world. And please, send me your opinions and any edge cases you notice — the more, the better.
