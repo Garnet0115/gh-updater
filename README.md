@@ -1,14 +1,270 @@
 # gh-updater
 
+**English** | [日本語](#日本語) | [中文](README.zh.md) | [한국어](README.ko.md) | [Español](README.es.md)
+
+A generic GitHub release updater that runs on the Switch 2 itself
+(kaiHEN homebrew). It downloads release assets over HTTPS and
+installs them to the SD card, with backup and rollback. No PC or
+SD-card swapping needed.
+
+## Features
+
+- Opens on a GitHub browser home screen. Keyword search, direct
+  URL entry, and bookmarks can all feed straight into the
+  update-candidate list
+- Graphical UI (Japanese / English display, D-pad / stick / touch
+  support). Falls back to a text UI in environments where the
+  framebuffer is unavailable
+- Stable / prerelease (beta / alpha) channel toggle (X button)
+- Check-all for updates across every tool (X button; does not
+  install anything)
+- **Self-update**: gh-updater itself can be updated from this
+  repository's releases (see "Self-update" below)
+- Font: bundled Noto Sans CJK JP (OFL). Your own font file
+  (`sdmc:/switch/gh-updater/font.ttf`) can also be used (see below)
+- **Backup manager** (home screen): list and delete every tool's
+  backups, and set a per-tool retention cap (unlimited/3/5/10)
+- **File manager** (home screen): browse the SD card, rename,
+  copy, move, delete, and create folders. The live environment
+  (`/kaihen`, `hbmenu.nro`) and gh-updater's own folder are
+  protected
+- Every list scrolls (D-pad hold-repeat, stick, scrollbar,
+  position indicator). Long names marquee horizontally on the
+  selected row so the end can be read
+- Built-in presets only cover **tools that are NOT installable via
+  brewstore** (nx2-flow / S2-Loader / SeedSwap / HEN Switcher).
+  Anything available on brewstore should be installed from there.
+  There are no restrictions on tools you add yourself via search
+  or URL
+
+## Language settings
+
+Pick Japanese or English from "Language" on the home screen.
+Moving up/down previews the choice on the spot; A confirms and B
+reverts. The selection is recorded in the
+`# gh-updater: lang=<ja|en>` line in `tools.txt` and applied on
+the next launch. With no lang line, the console language decides
+(Japanese console = Japanese, otherwise English). An explicit
+setting always wins.
+
+## Install
+
+1. Download `gh-updater.nro` from the releases and copy it to
+   `/switch/` on the SD card
+2. Start kaiHEN and open gh-updater from hbmenu
+3. On first run, the tool list `/switch/gh-updater/tools.txt` is
+   created automatically
+
+## Prerequisites (network connection)
+
+Before connecting the console to Wi-Fi, set up 90DNS.
+
+- Primary DNS: `163.172.141.219`
+- Secondary DNS: `207.246.121.77` (for Asia/Oceania)
+- Disable IPv6, or block it by entering `::` in both IPv6 DNS
+  fields
+
+The only connection targets are github.com / api.github.com and
+GitHub's CDN. Even so, connecting the console to the network
+carries its own risks (updates, bans). Use at your own risk.
+
+## Self-update
+
+gh-updater itself is included in the update-candidate list. It
+ships preconfigured with the official repository
+Garnet0115/gh-updater, so self-update works with no extra setup.
+
+`tools.txt` contains the following line from the start:
+
+```
+# gh-updater: self_repo=Garnet0115/gh-updater
+```
+
+If you fork it and want to update from your own repository,
+rewrite this line to your own `owner/repo` and restart
+gh-updater (the release must contain an asset with the fixed
+name `gh-updater.nro`). Only while `self_repo` holds an invalid
+value does it show "自己更新: 要設定" (self-update: needs setup)
+and download nothing. Updating follows the same flow as a normal
+tool; restart gh-updater when it finishes and you are on the new
+version.
+
+## Font
+
+Pick the display font from "Font settings" on the home screen
+(live preview with up/down, A to confirm; the selection is saved
+as `# gh-updater: font=<id>` in `tools.txt`).
+
+The only bundled font is Noto Sans CJK JP (OFL license; license
+text in `tools/licenses/`). Its charset extends beyond ASCII,
+kana, and punctuation to all JIS X 0208 level-1 kanji (2965
+chars), so external text such as GitHub repository descriptions
+renders almost completely.
+
+- `noto` — Noto Sans CJK JP (standard, bundled)
+- `custom` — your own font file (see below)
+
+M PLUS 1p / BIZ UDPGothic / Zen Maru Gothic, bundled up to
+v1.0.3, were dropped in v1.0.4 to avoid the size increase from
+the charset expansion. If an old font name remains in
+`tools.txt`, it falls back to Noto automatically. To use UDP or
+similar, place that font file as a custom font.
+
+Custom font (`custom`): place your own font file at
+`sdmc:/switch/gh-updater/font.ttf` (`font.otf` / `font.ttc` also
+work; for TTC, the first face is used) and it becomes
+selectable. Glyph data is generated at runtime with
+stb_truetype. If the file is missing or corrupt, it falls back
+to Noto.
+
+Commercial fonts such as Hiragino or Meiryo UI are not included,
+as they cannot be bundled or redistributed. If you want to use
+BIZ UDPGothic, Hiragino, Meiryo UI, or similar, place your own
+copy at the location above (for personal use only).
+
+Text is baked at exactly the sizes the UI draws
+(24/28/32/36/42/46 px), so there is no scaling blur.
+
+## Backup manager
+
+From "Backup manager" on the home screen, you can list every
+backup under `/switch/gh-updater-backup/` (including the old
+nx2-flow backup location `/switch/nx2-flow-updater-backup/`)
+with tool name, date/time, and size. Y (or A) deletes one entry
+after you confirm its path and size.
+
+X cycles the per-tool retention cap through unlimited (default)
+→ 3 → 5 → 10. **The newest backup of each tool is exempt from
+the cap**; the cap only applies to older ones (with a cap of 3,
+the newest plus up to 3 older backups remain). Lowering the cap
+deletes the old ones after confirming how many will be removed.
+The same cleanup also runs right after a successful update (the
+backup created by, or relied on for, that update is excluded
+from the cleanup). The setting is recorded in the
+`# gh-updater: backup_cap=<0|3|5|10>` line in `tools.txt`.
+Deletion is strictly limited to backup folders directly under
+the two backup locations above. The Y button on the tool detail
+screen (restore the most recent backup) works as before.
+
+## File manager
+
+From "File manager" on the home screen, you can browse the SD
+card (`sdmc:/`). Folders first, sorted by name, with size,
+date/time, and free-space display. A opens a folder (on a file,
+the action menu), X opens the action menu (rename / copy / move
+/ delete), Y creates a new folder, and B goes up. Copy and move
+let you pick the destination folder, with progress display,
+free-space check, and overwrite confirmation. Rename and new
+folder use the system keyboard (or the built-in keyboard if it
+cannot be opened).
+
+**Protection** (default: on): the live environment `/kaihen`,
+`hbmenu.nro`, and gh-updater's own folder `/switch/gh-updater`
+cannot be deleted, moved, or renamed, and cannot be used as a
+copy destination (copying out of a protected location is
+allowed). The Minus button toggles protection. Turning it off,
+and operating on a protected target while it is off, both bring
+up a strong confirmation that spells out the path. The setting
+is recorded in the `# gh-updater: filer_protect=<on|off>` line
+in `tools.txt`. Other locations related to homebrew apps, such
+as under `/switch`, also show a warning confirmation before the
+operation. Paths are confined to inside `sdmc:/`, and things
+like `..` are rejected.
+
+Note that the updater's own install process still never writes
+to `kaihen/` or `nx2-flow/compat/`, as before. The file manager
+only performs operations you explicitly select on screen.
+
+## Safety design
+
+- Downloads are fetched in full to a temporary file and verified
+  (HTTP 200, size match, the zip opens and contains the required
+  files, NRO0 magic for .nro) before extraction. If anything
+  fails along the way, your current environment stays as it is
+- Before overwriting, the current program files are set aside in
+  `/switch/gh-updater-backup/<tool>/<version>/`; if the backup
+  fails, the install itself is aborted. The Y button restores
+  the most recent backup
+- Zip extraction stays inside each tool's allowed folder prefix.
+  Paths under `kaihen/`, under `nx2-flow/compat/`, absolute
+  paths, and paths containing `..` are always rejected, no
+  matter what the configuration says
+- Each file is written under a temporary name and renamed after
+  a size check. Only its own temporary files are ever deleted
+- TLS uses the console's ssl service (the system trust store),
+  verifying the CA, hostname, and date
+- Stable-release checks basically do not use the GitHub API
+  (the releases/latest redirect plus asset URL construction).
+  Only prereleases and search use the API
+- Logs are appended to `/switch/gh-updater.log`
+
+## Adding tools
+
+Adding via search, URL, or bookmarks is the easy way. To write
+one by hand, add a `[tool]` block to
+`/switch/gh-updater/tools.txt` and restart. For format details,
+see the comments at the top of tools.txt and the distributed
+README.
+
+## Build
+
+devkitPro + ounce-devkit (for Switch 2) are required.
+
+```sh
+export DEVKITPRO=/opt/devkitpro
+make
+```
+
+Configuration used during development:
+
+- devkitA64 r29.2, switch-tools, switch-zlib (minizip bundled)
+- libounce 20261127 / libkaihen 20261201.1 (official ouncebrew
+  packages)
+
+Regenerating the font atlas (not normally needed;
+`source/font_data.h` is bundled pre-generated):
+
+```sh
+python3 tools/make_font.py
+```
+
+Host-side tests (config parsing, release parsing, safety checks,
+etc.):
+
+```sh
+cd tests && cc -I../source -o host_test host_test.c && ./host_test
+```
+
+## History
+
+v1.0.0 was the first public release (the latest is v1.0.5). The
+development builds before that (2026-12-15–16) are kept as beta
+versions in [CHANGELOG.md](CHANGELOG.md).
+
+## Credits
+
+- ouncebrew (kaiHEN / libounce / ounce-devkit)
+- Bundled font: Noto Sans CJK JP (SIL Open Font License 1.1; see
+  `tools/licenses/`)
+- stb_truetype (Sean Barrett, public domain/MIT)
+- The authors of the tools it updates (nx2-flow, S2-Loader,
+  SeedSwap, HEN Switcher, and others)
+
+## About the author
+
+I live in Japan and call myself an ideas man. I think I have curiosity and imagination, but I can't program at all, so I leave that side to my reliable partner. Respect to the pioneers around the world. And please, send me your opinions and any edge cases you notice — the more, the better.
+
+## License
+
+GPL-3.0-or-later ([LICENSE](LICENSE)).
+
+## 日本語
+
 Switch 2（kaiHEN環境）本体だけで、GitHubリリースをダウンロードして
 ホームブリューツールを更新する汎用アップデーターです。
 PCもSDカードの抜き差しも不要です。
 
-*A generic GitHub release updater that runs on the Switch 2 itself
-(kaiHEN homebrew). Downloads release assets over HTTPS and installs
-them to the SD card, with backup and rollback.*
-
-## 特徴
+### 特徴
 
 - 起動するとGitHubブラウザのホーム画面が開きます。
   キーワード検索・URL直接入力・ブックマークから、そのまま
@@ -34,7 +290,7 @@ them to the SD card, with backup and rollback.*
   brewstoreにあるものはそちらで入れてください。検索・URLから自分で追加する分には
   制限はありません
 
-## 言語設定
+### 言語設定
 
 ホーム画面の「言語設定」から日本語 / English を選べます。
 上下でその場でプレビューされ、Aで決定、Bで元に戻ります。
@@ -43,7 +299,7 @@ them to the SD card, with backup and rollback.*
 決まります（日本語の本体なら日本語、それ以外は英語）。
 明示した設定が常に優先されます。
 
-## 入れ方
+### 入れ方
 
 1. リリースから `gh-updater.nro` をダウンロードし、SDカードの
    `/switch/` にコピーする
@@ -51,7 +307,7 @@ them to the SD card, with backup and rollback.*
 3. 初回起動でツール一覧 `/switch/gh-updater/tools.txt` が
    自動で作られます
 
-## 前提（ネット接続）
+### 前提（ネット接続）
 
 本体をWi-Fiにつなぐ前に、90DNSを設定してください。
 
@@ -63,7 +319,7 @@ them to the SD card, with backup and rollback.*
 ただし本体をネットに接続すること自体のリスク（更新・BAN）は
 残ります。自己責任でどうぞ。
 
-## 自己更新
+### 自己更新
 
 更新候補一覧に gh-updater 自身が入っています。公式リポジトリ
 Garnet0115/gh-updater が設定済みの状態で出荷されるので、
@@ -82,7 +338,7 @@ self_repo が不正な値の間だけ「自己更新: 要設定」と表示さ�
 何もダウンロードしません。通常のツールと同じ流れで更新でき、
 終わったらgh-updaterを再起動すると新版になります。
 
-## フォント
+### フォント
 
 ホーム画面の「フォント設定」から表示フォントを選べます
 （上下でライブプレビュー、Aで決定。選択は `tools.txt` の
@@ -117,7 +373,7 @@ stb_truetypeで描画用データを生成します。ファイルが無い・�
 文字はUIで使うサイズ（24/28/32/36/42/46px）ぴったりで焼き込んで
 いるので、拡大縮小によるぼやけはありません。
 
-## バックアップ管理
+### バックアップ管理
 
 ホーム画面の「バックアップ管理」で、`/switch/gh-updater-backup/`
 配下（旧nx2-flow用バックアップの
@@ -136,7 +392,7 @@ Xでツールごとの保持上限を 無制限（初期値）→ 3 → 5 → 10
 バックアップフォルダだけに厳密に限定されます。
 ツール詳細のYボタン（直近バックアップへ復元）は従来どおりです。
 
-## ファイル管理
+### ファイル管理
 
 ホーム画面の「ファイル管理」でSDカード（`sdmc:/`）をブラウズ
 できます。フォルダ優先・名前順、サイズ・日時・空き容量表示付き。
@@ -161,7 +417,7 @@ gh-updater自身のフォルダ `/switch/gh-updater` は、削除・移動・
 `nx2-flow/compat/` に書かない安全設計は従来どおりです。
 ファイル管理は、あなたが画面で明示的に選んだ操作だけを行います。
 
-## 安全設計
+### 安全設計
 
 - ダウンロードは一時ファイルに全量落として検証（HTTP 200、
   サイズ一致、zipが開けるか・必須ファイルがあるか、.nroは
@@ -183,14 +439,14 @@ gh-updater自身のフォルダ `/switch/gh-updater` は、削除・移動・
   プレリリースと検索のみAPIを使います
 - ログは `/switch/gh-updater.log` に追記されます
 
-## ツールの追加
+### ツールの追加
 
 検索・URL・ブックマークから追加するのが簡単です。手で書く場合は
 `/switch/gh-updater/tools.txt` に `[tool]` ブロックを足して
 再起動してください。書式の詳細はtools.txt冒頭のコメントと、
 配布READMEを参照してください。
 
-## ビルド
+### ビルド
 
 devkitPro + ounce-devkit（Switch 2向け）が必要です。
 
@@ -217,12 +473,12 @@ python3 tools/make_font.py
 cd tests && cc -I../source -o host_test host_test.c && ./host_test
 ```
 
-## 履歴
+### 履歴
 
 v1.0.0が最初の公開版です（最新はv1.0.5）。それまでの開発ビルド（2026-12-15〜16）は
 beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 
-## クレジット
+### クレジット
 
 - ouncebrew（kaiHEN / libounce / ounce-devkit）
 - 同梱フォント: Noto Sans CJK JP（SIL Open Font License 1.1、
@@ -231,83 +487,10 @@ beta版として [CHANGELOG.md](CHANGELOG.md) に残しています。
 - 更新対象ツールの作者のみなさん（nx2-flow、S2-Loader、SeedSwap、
   HEN Switcherほか）
 
-## 作者について
+### 作者について
 
-日本在住、自称アイデアマンです。
-興味と発想力はあるのかと思いますが、プログラミングが全然できないので、そっち方面は頼れる相棒に任せてます。
-世界中の先駆者に敬意を。
-そしてみんなの意見や、気になるエッジケースはドシドシ連絡ください。
+日本在住、自称アイデアマンです。興味と発想力はあるのかと思いますが、プログラミングが全然できないので、そっち方面は頼れる相棒に任せてます。世界中の先駆者に敬意を。そしてみんなの意見や、気になるエッジケースはドシドシ連絡ください。
 
-## ライセンス
+### ライセンス
 
 GPL-3.0-or-later（[LICENSE](LICENSE)）。
-
-## English
-
-gh-updater is a generic GitHub release updater that runs on the
-Switch 2 itself (kaiHEN homebrew). It downloads release assets
-over HTTPS and installs them to the SD card, with backup and
-rollback. No PC or SD-card swapping needed.
-
-Features:
-
-- Opens on a GitHub browser home screen: keyword search, direct
-  URL entry, and bookmarks, all feeding the update-candidate list
-- Graphical UI in Japanese or English (D-pad / stick / touch),
-  with a text-UI fallback if the framebuffer is unavailable
-- Stable / prerelease channel toggle (X), check-all (X)
-- Self-update from this repository's releases
-- Font: bundled Noto Sans CJK JP (OFL), plus your own custom
-  font file
-- Backup manager (home screen): list and delete every tool's
-  backups, with a per-tool retention cap (unlimited/3/5/10;
-  the newest backup of each tool is always exempt)
-- File manager (home screen): browse the SD card, rename, copy,
-  move, delete, create folders. The live set (/kaihen,
-  hbmenu.nro) and gh-updater's own folder are protected
-  (protection toggle with the Minus button; persisted as
-  `# gh-updater: filer_protect=<on|off>` in tools.txt, the cap
-  as `# gh-updater: backup_cap=<0|3|5|10>`)
-- Every list scrolls (D-pad hold-repeat, stick, scrollbar,
-  position indicator), and long names marquee horizontally on
-  the selected row so the end can be read
-- Built-in presets only cover tools that are NOT installable via
-  brewstore (nx2-flow / S2-Loader / SeedSwap / HEN Switcher);
-  anything you add yourself via search/URL is unrestricted
-
-Install:
-
-1. Download `gh-updater.nro` from the releases and copy it to
-   `/switch/` on the SD card
-2. Start kaiHEN and open gh-updater from hbmenu
-3. On first run, `/switch/gh-updater/tools.txt` is created
-
-Before connecting the console to Wi-Fi, set 90DNS (primary
-`163.172.141.219`, secondary `207.246.121.77` for Asia/Oceania;
-disable IPv6 or set both IPv6 DNS fields to `::`).
-
-Language: pick Japanese or English from "Language" on the home
-screen (live preview, A to confirm). The choice is stored as
-`# gh-updater: lang=<ja|en>` in tools.txt. With no lang line, the
-console language decides (Japanese console = Japanese, otherwise
-English); an explicit setting always wins.
-
-Font: pick from "Font settings" on the home screen. The bundled
-font is Noto Sans CJK JP (OFL; license in `tools/licenses/`).
-For a custom font, place your own file at
-`sdmc:/switch/gh-updater/font.ttf` (`.otf` / `.ttc` also work;
-first face for TTC) and select "Custom" — glyphs are rendered at
-runtime. Other typefaces (e.g. BIZ UDPGothic, Hiragino, Meiryo
-UI) are not bundled; supply your own copy for personal use.
-(The M PLUS 1p / BIZ UDPGothic / Zen Maru Gothic bundles were
-dropped in v1.0.4 to keep the .nro small after the charset
-expansion; legacy `font=` values fall back to Noto.) The bundled
-charset covers ASCII, kana, punctuation and all JIS X 0208
-level-1 kanji (2965 chars), so external text such as GitHub
-repository descriptions renders almost completely. Text is baked
-at exactly the sizes the UI draws (24/28/32/36/42/46 px), so
-there is no scaling blur.
-
-## About the author
-
-I live in Japan and call myself an ideas man. I think I have curiosity and imagination, but I can't program at all, so I leave that side to my reliable partner. Respect to the pioneers around the world. And please, send me your opinions and any edge cases you notice — the more, the better.
